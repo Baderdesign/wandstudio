@@ -1056,7 +1056,7 @@ body.mode-simple #v3dFine,body.mode-simple #v3dFineBox{display:none!important}
     <div class="plist" id="projList"></div><div class="lbl" id="inspLbl" hidden style="margin-top:18px">Inspiration</div><div class="plist" id="inspList"></div>
     <p class="hint">Projekte werden auf diesem Gerät gespeichert (mit allen Wänden, Fotos und Schablonen). Ein offenes Projekt wird bei Änderungen automatisch gesichert.</p>
     <div class="lbl" style="margin-top:14px">Sichern &amp; übertragen</div>
-    <div class="seg"><button class="chipb" id="projBackup" type="button">Projekte sichern</button><button class="chipb" id="projRestore" type="button">Projekte laden</button></div><input type="file" id="projFile" accept=".wallstudio,application/json" hidden>
+    <div class="seg"><button class="chipb" id="projBackup" type="button">Projekte sichern</button><button class="chipb" id="projRestore" type="button">Projekte laden</button></div><input type="file" id="projFile" accept=".wallstudio,.json,application/json" hidden>
     <p class="hint">Sichert alle Projekte in eine Datei (z. B. in iCloud, Google Drive oder per E-Mail an dich). Mit «Projekte laden» holst du sie auf einem anderen Gerät oder nach einem Umzug der App zurück. Vorhandene Projekte werden nicht gelöscht.</p>
   </div>
 </div>
@@ -1092,7 +1092,7 @@ body.mode-simple #v3dFine,body.mode-simple #v3dFineBox{display:none!important}
 <canvas id="loupe" class="loupe" width="240" height="240" hidden aria-hidden="true"></canvas>
 <div class="planv" id="planV" hidden>
   <div class="plantop"><b>Grundriss</b><span id="planTot"></span><button class="sbtn" id="planSave" type="button">💾 Speichern</button><button class="sbtn" id="planClose" type="button">× Schliessen</button></div>
-  <div class="plansave" id="planSaveBox" hidden role="dialog" aria-label="Grundriss speichern"><b>Grundriss speichern</b><p id="planSaveP">Der Grundriss wird im Projekt gespeichert. Später findest du ihn unter «Projekte».</p><input class="sheetinput" id="planSaveName" type="text" maxlength="60" autocomplete="off" placeholder="Name, z. B. Wohnung 3. Stock" aria-label="Projektname"><div class="psrow"><button class="psb on" id="planSaveGo" type="button">Speichern</button><button class="psb" id="planSaveX" type="button">Abbrechen</button></div><div class="psrow"><button class="psb" id="planFileOut" type="button">Als Datei sichern</button><button class="psb" id="planFileBtn" type="button">Datei laden</button><input type="file" id="planFileIn" accept=".json,application/json" hidden></div><p id="planSaveMsg" aria-live="polite"></p></div>
+  <div class="plansave" id="planSaveBox" hidden role="dialog" aria-label="Grundriss speichern"><b>Grundriss speichern</b><p id="planSaveP">Der Grundriss wird im Projekt gespeichert. Später findest du ihn unter «Projekte».</p><input class="sheetinput" id="planSaveName" type="text" maxlength="60" autocomplete="off" placeholder="Name, z. B. Wohnung 3. Stock" aria-label="Projektname"><div class="psrow"><button class="psb on" id="planSaveGo" type="button">Speichern</button><button class="psb" id="planSaveX" type="button">Abbrechen</button></div><div class="psrow"><button class="psb" id="planFileOut" type="button">Alles als Datei sichern</button><button class="psb" id="planFileBtn" type="button">Datei laden</button><input type="file" id="planFileIn" accept=".json,.wallstudio,application/json" hidden></div><p id="planSaveMsg" aria-live="polite"></p></div>
   <div class="planstep" id="planStep"><i class="on" data-st="1">1 Räume</i><i data-st="2">2 Türen &amp; Fenster</i><i data-st="5">3 Möbel</i><i data-st="3">4 Gestalten</i><i data-st="4">5 3D</i></div>
   <div class="plancv"><canvas id="planCv"></canvas><div class="planlen" id="planLenBox" hidden><input id="planLenIn" type="text" inputmode="decimal" autocomplete="off" aria-label="Wandlänge in Metern"><span>m</span><button type="button" id="planLenOk">OK</button></div></div>
   <div class="plansheet" id="planWlSel" hidden><div class="ncsrow"><b class="planwlt">Freie Wand</b><label class="planwll">Länge <input id="planWlL" type="text" inputmode="decimal" autocomplete="off"> m</label><button class="chipb" id="planWlRm" type="button" hidden>Als Raum abtrennen</button><button class="chipb" id="planWlDel" type="button">Löschen</button></div></div>
@@ -2979,7 +2979,7 @@ $('#projSave').onclick=()=>saveProject();
   sure($('#projNew2'),'Neues leeres Projekt',()=>$('#projNew').click())}
 $('#projNew').onclick=async()=>{await flushSave();try{if(FLAT.isOpen())FLAT.close()}catch(_){}ROOM={type:'wohnen',furn:{},floor:{t:'holz',c:'#cfc3ae'}};try{PLAN.clearHist()}catch(_){}curProject=null;try{localStorage.removeItem('ws-last-proj')}catch(_){}$('#projName').value='';walls=[null];curWall=0;state._thumb='';loadWall(blankStd());$('#projSheet').hidden=true;toast('Neues Projekt begonnen.',1500)};
 $('#closeOv').onclick=()=>{$('#overlay').hidden=true};
-const APP_VER=220,APP_LABEL='1.0.3';
+const APP_VER=221,APP_LABEL='1.0.3';
 
 /* ---------- KI: Wand antippen – läuft auf eigener Seite (ki.html), damit genug Speicher frei ist ---------- */
 const AI=(function(){
@@ -3178,7 +3178,15 @@ async function restoreProjects(file){try{const d=JSON.parse(await file.text());i
   if(d.local)Object.entries(d.local).forEach(([k,v])=>{if(BK_KEYS(k)){try{const cur=localStorage.getItem(k);if(cur==null)localStorage.setItem(k,v);else if(/^ws-custom-/.test(k)){/* eigene Techniken zusammenführen statt ersetzen */let A=null,B=null;try{A=JSON.parse(cur);B=JSON.parse(v)}catch(_){}if(Array.isArray(A)&&Array.isArray(B)){const id=x=>x&&typeof x==='object'?(x.id??x.key??JSON.stringify(x)):JSON.stringify(x),seen=new Set(A.map(id));localStorage.setItem(k,JSON.stringify(A.concat(B.filter(x=>!seen.has(id(x))))))}}}catch(e){}}});
   listProjects();toast(I18N.tr('Projekte geladen')+': '+neu+' '+I18N.tr('neu')+', '+upd+' '+I18N.tr('aktualisiert'),3600)}
   catch(e){console.error(e);toast(I18N.tr('Diese Datei ist keine Wallstudio-Sicherung.'),3600)}}
-$('#projBackup').onclick=backupProjects;$('#projRestore').onclick=()=>$('#projFile').click();$('#projFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restoreProjects(f)};
+/* Eine Ladefunktion für alle Dateien: ganze Sicherung, einzelnes Projekt oder nur Grundriss */
+async function loadAnyFile(f,onFail){let d=null;try{d=JSON.parse(await f.text())}catch(e){}
+  if(d&&d.app==='Bader Wallstudio'&&Array.isArray(d.projects)){const ps=d.projects.filter(p=>p&&p.id&&p.id!=='__ki'&&p.id!==DRAFT);
+    /* einzelnes Projekt: die Datei gilt; ist auf dem Gerät eine neuere Fassung, bleiben beide (Datei als Kopie) */
+    if(d.kind==='projekt'&&ps.length===1){try{await flushSave();let p=ps[0];const loc=await idbDo('readonly',st=>st.get(p.id));if(loc&&(loc.date||0)>(p.date||0))p={...p,id:'p'+Date.now(),name:(p.name||I18N.tr('Projekt'))+' ('+I18N.tr('Datei')+')'};await idbDo('readwrite',st=>st.put(p));listProjects();await openProject(p.id);toast(I18N.tr('Projekt geöffnet')+': '+(p.name||''),3000)}catch(e){console.error(e);toast(I18N.tr('Laden hat nicht geklappt.'),3200)}return}
+    await restoreProjects(f);return}
+  if(d&&d.plan&&Array.isArray(d.plan.rooms)){const ok=await PLAN.importPlan(d);if(ok){try{$('#a-plan').click()}catch(_){}return}}
+  if(onFail)onFail();else toast(I18N.tr('Diese Datei kann Wallstudio nicht öffnen.'),3600)}
+$('#projBackup').onclick=backupProjects;$('#projRestore').onclick=()=>$('#projFile').click();$('#projFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)loadAnyFile(f)};
 
 
 /* ---------- Start: Beispiel ---------- */
@@ -4081,7 +4089,7 @@ const PLAN=(function(){
   const WT=.12,NAMES=['Wohnen','Küche','Schlafen','Bad','Flur','Zimmer','Essen','Büro','WC','Reduit','Korridor','Kind'],SN=.1,MAG=.15;
   let bgCal=false,calLine=null,wlMode=false,wsel=-1,lenHit=[],lenEd=null,mode=1,otype='fenster',osel=-1,vsel=null,fresh=false,cv,ctx,dpr=1,vw=0,vh=0,sc=40,ox=0,oy=0,sel=-1,drag=null,pts=new Map(),pinch=null,hist=[],bgImg=null,bgKey='';
   const T=t=>{try{return I18N.tr(t)}catch(_){return t}};
-  let G3=null,inf3=null;
+  let G3=null,inf3=null,importPlan=null;
   const P=()=>{if(G3)return G3;if(!ROOM.plan)ROOM.plan={rooms:[],h:2.5};if(!ROOM.plan.rooms)ROOM.plan.rooms=[];return ROOM.plan};
   const TY={tuer:['Tür',.9,2.05,0],fenster:['Fenster',1.2,1.4,.9],balkon:['Balkontür',.9,2.2,0],front:['Fensterfront',3,2.4,0],offen:['Offen',1,9,0]};
   const FLT=[['holz','Parkett','#d9bf96'],['natura','Naturafloor',''],['mikro','Mikrozement',''],['platten','Platten','#e2ded6'],['teppich','Teppich','#cdc4b6']];
@@ -4595,11 +4603,14 @@ const PLAN=(function(){
      $('#planSaveX').onclick=()=>{box.hidden=true};
      $('#planSaveGo').onclick=async()=>{const nm=$('#planSaveName').value.trim();if(!nm){msg(T('Bitte einen Namen eingeben.'));$('#planSaveName').focus();return}$('#projName').value=nm;await saveProject(nm);box.hidden=true;toast(T('Grundriss gespeichert. Du findest ihn unter «Projekte».'),3500)};
      $('#planSaveName').onkeydown=e=>{if(e.key==='Enter')$('#planSaveGo').click()};
-     $('#planFileOut').onclick=()=>{const pl=P();if(!pl.rooms||!pl.rooms.length){msg(T('Der Grundriss ist noch leer.'));return}const nm=($('#planSaveName').value.trim()||$('#projName').value.trim()||T('Grundriss')).replace(/[^\wäöüÄÖÜéèà -]+/g,'').trim().replace(/\s+/g,'-')||'Grundriss';
-       saveBlob(new Blob([JSON.stringify({app:'wandstudio-grundriss',v:1,date:new Date().toISOString(),plan:pl})],{type:'application/json'}),'Grundriss-'+nm+'.json');msg(T('Die Datei wird gespeichert. Sie bleibt auf deinem Gerät.'))};
+     $('#planFileOut').onclick=async()=>{const pl=P();if(!pl.rooms||!pl.rooms.length){msg(T('Der Grundriss ist noch leer.'));return}const nm0=$('#planSaveName').value.trim()||$('#projName').value.trim()||T('Grundriss');
+       /* Alles in einer Datei: Grundriss, gestaltete Wände, Möbel. Ältere Versionen lesen daraus wenigstens den Grundriss */
+       try{$('#projName').value=nm0;await saveProject(nm0);const pr=await idbDo('readonly',st=>st.get(curProject));const fn='Wallstudio-'+(nm0.replace(/[^\wäöüÄÖÜéèà -]+/g,'').trim().replace(/\s+/g,'-')||'Projekt')+'.json';
+         const blob=new Blob([JSON.stringify({app:'Bader Wallstudio',kind:'projekt',ver:1,appVer:APP_VER,date:new Date().toISOString(),projects:pr?[pr]:[],plan:pl})],{type:'application/json'});const r=await shareOrSave(blob,fn,'Wallstudio');box.hidden=true;if(r!=='abort')toast(T('Gespeichert')+': '+fn,3200)}catch(e){console.error(e);msg(T('Sichern hat nicht geklappt.'))}};
      $('#planFileBtn').onclick=()=>$('#planFileIn').click();
-     $('#planFileIn').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text()),pl=d&&d.plan;if(!pl||!Array.isArray(pl.rooms)||pl.rooms.some(r=>!r||!isFinite(r.x)||!isFinite(r.y)||!(r.w>0)||!(r.h>0)))throw 0;
-       if(P().rooms&&P().rooms.length)push();ROOM.plan=pl;if(!pl.h)pl.h=2.5;fsel=-1;sel=-1;osel=-1;loadBg();bgCtl();sheet();fit();save();box.hidden=true;toast(T('Grundriss geladen.'),2500)}catch(_){msg(T('Diese Datei ist kein Wandstudio-Grundriss.'))}};}
+     $('#planFileIn').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;loadAnyFile(f,()=>{box.hidden=false;msg(T('Diese Datei ist kein Wandstudio-Grundriss und kein Projekt.'))})};
+     importPlan=async d=>{try{const pl=d&&d.plan;if(!pl||!Array.isArray(pl.rooms)||pl.rooms.some(r=>!r||!isFinite(r.x)||!isFinite(r.y)||!(r.w>0)||!(r.h>0)))throw 0;
+       if(P().rooms&&P().rooms.length)push();ROOM.plan=pl;if(!pl.h)pl.h=2.5;fsel=-1;sel=-1;osel=-1;loadBg();bgCtl();sheet();fit();save();box.hidden=true;toast(T('Grundriss geladen.'),2500);return true}catch(_){return false}};}
     $('#planLenOk').onclick=lenApply;$('#planLenIn').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();lenApply()}else if(e.key==='Escape'){e.stopPropagation();lenClose()}};
     $('#planPoly').onclick=()=>{if(sel<0)return;const S=rooms()[sel];if(isPg(S))return;push();toPoly(S);vsel=null;fresh=false;sheet();draw();save();toast(T('Ecken ziehen, auch schräg. Am Punkt in der Wandmitte ziehen = neue Ecke.'),3800)};
     $('#planVDel').onclick=()=>{if(sel<0)return;const S=rooms()[sel];if(!isPg(S)||!vsel||vsel.id!==S.id)return;if(S.pg.length<=3){toast(T('Ein Raum braucht mindestens 3 Ecken.'),2600);return}push();pgRemove(S,vsel.vi);vsel=null;if(!pgOK(S.pg)){undo();toast(T('Diese Form geht nicht: Wände dürfen sich nicht kreuzen.'),3200)}order();sheet();draw();save()};
@@ -4627,7 +4638,7 @@ const PLAN=(function(){
       const O={};S.forEach(([sd],i)=>O[sd]=o[i]);sh.n=sh.s=O.w||0;sh.e=sh.w=O.n||0;SH.set(r.id,sh);return{...r,_o:O,x:r.x-(O.w||0),y:r.y-(O.n||0),w:r.w+(O.w||0)+(O.e||0),h:r.h+(O.n||0)+(O.s||0)}});
     const open2=(pl.open||[]).map(o=>{const sh=SH.get(o.r);return sh&&sh[o.sd]?{...o,c:o.c+sh[o.sd]}:o});return{...pl,rooms:rooms2,open:open2}}
   function in3(f){const pl=P();let k;try{k=JSON.stringify([pl.rooms,pl.open,pl.wl,pl.h])}catch(_){return f()}if(!inf3||inf3.k!==k){try{inf3={k,pl:inflate(pl,.06)}}catch(e){console.warn('Innenmass',e);return f()}}/* nur Räume und Öffnungen aus dem Zwischenspeicher, alles andere (Möbel usw.) immer aktuell */G3={...pl,rooms:inf3.pl.rooms,open:inf3.pl.open};try{return f()}finally{G3=null}}
-  return{north:v=>{if(v===undefined)return P().north||0;P().north=((Math.round(v)%360)+360)%360;save();draw()},clearHist:()=>{hist.length=0;sel=-1;osel=-1;try{fsel=-1}catch(_){}},kcol:()=>{const pl=ROOM.plan;return pl&&pl.kcol||null},furn:()=>FU().map(it=>({...it,geo:fGeo(it)})),area:pw=>{const r=anyR(pw.r);if(!r)return null;const I=wInfo(r,pw.sd,pw.o);return{W:I.len,H:I.h,gross:I.gross,net:I.net,nw:I.open.filter(q=>q.o.t!=='tuer'&&q.o.t!=='offen').length,nd:I.open.filter(q=>q.o.t==='tuer').length}},in3,geo:()=>({rooms,h:()=>P().h||2.5,fin,SIDES,sidesOf,wallSeg,wallOpen,findWall,OP,og,wl:()=>WL().filter(w=>wLen(w)>=.05)}),label,wire,open,close,list,refresh:()=>{list();if(!$('#planV').hidden){loadBg();draw()}}}})();
+  return{north:v=>{if(v===undefined)return P().north||0;P().north=((Math.round(v)%360)+360)%360;save();draw()},clearHist:()=>{hist.length=0;sel=-1;osel=-1;try{fsel=-1}catch(_){}},kcol:()=>{const pl=ROOM.plan;return pl&&pl.kcol||null},furn:()=>FU().map(it=>({...it,geo:fGeo(it)})),area:pw=>{const r=anyR(pw.r);if(!r)return null;const I=wInfo(r,pw.sd,pw.o);return{W:I.len,H:I.h,gross:I.gross,net:I.net,nw:I.open.filter(q=>q.o.t!=='tuer'&&q.o.t!=='offen').length,nd:I.open.filter(q=>q.o.t==='tuer').length}},in3,importPlan:d=>importPlan?importPlan(d):false,geo:()=>({rooms,h:()=>P().h||2.5,fin,SIDES,sidesOf,wallSeg,wallOpen,findWall,OP,og,wl:()=>WL().filter(w=>wLen(w)>=.05)}),label,wire,open,close,list,refresh:()=>{list();if(!$('#planV').hidden){loadBg();draw()}}}})();
 setTimeout(()=>{try{PLAN.wire()}catch(e){console.warn('Grundriss',e)}},0);
 
 /* ---------- Grundriss Schritt 4: ganze Wohnung in 3D (Übersicht, Begehen, VR-Brille). Eigenes WebGL, Daten aus ROOM.plan und den gestalteten Wänden ---------- */
