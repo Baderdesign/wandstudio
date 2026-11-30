@@ -2979,7 +2979,7 @@ $('#projSave').onclick=()=>saveProject();
   sure($('#projNew2'),'Neues leeres Projekt',()=>$('#projNew').click())}
 $('#projNew').onclick=async()=>{await flushSave();try{if(FLAT.isOpen())FLAT.close()}catch(_){}ROOM={type:'wohnen',furn:{},floor:{t:'holz',c:'#cfc3ae'}};try{PLAN.clearHist()}catch(_){}curProject=null;try{localStorage.removeItem('ws-last-proj')}catch(_){}$('#projName').value='';walls=[null];curWall=0;state._thumb='';loadWall(blankStd());$('#projSheet').hidden=true;toast('Neues Projekt begonnen.',1500)};
 $('#closeOv').onclick=()=>{$('#overlay').hidden=true};
-const APP_VER=217,APP_LABEL='1.0.3';
+const APP_VER=218,APP_LABEL='1.0.3';
 
 /* ---------- KI: Wand antippen – läuft auf eigener Seite (ki.html), damit genug Speicher frei ist ---------- */
 const AI=(function(){
@@ -4068,6 +4068,9 @@ function pgTrim(pg,i,t){const n=pg.length,a=pg[(i+n-1)%n],b=pg[i],c=pg[(i+1)%n],
 /* Fläche nach innen versetzen (Wanddicke) */
 function pgInset(pg,t){const n=pg.length,L=[];for(let i=0;i<n;i++){const a=pg[i],b=pg[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,d=[(b[0]-a[0])/l,(b[1]-a[1])/l],m=[-d[1],d[0]];L.push({p:[a[0]+m[0]*t,a[1]+m[1]*t],d})}
   return L.map((e,i)=>{const f=L[(i+n-1)%n],den=f.d[0]*e.d[1]-f.d[1]*e.d[0];if(Math.abs(den)<1e-6)return e.p.slice();const k=((e.p[0]-f.p[0])*e.d[1]-(e.p[1]-f.p[1])*e.d[0])/den;return[f.p[0]+f.d[0]*k,f.p[1]+f.d[1]*k]})}
+/* wie pgInset, aber je Kante eigener Abstand */
+function pgInsetV(pg,ts){const n=pg.length,L=[];for(let i=0;i<n;i++){const a=pg[i],b=pg[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,d=[(b[0]-a[0])/l,(b[1]-a[1])/l],m=[-d[1],d[0]],t=ts[i]||0;L.push({p:[a[0]+m[0]*t,a[1]+m[1]*t],d})}
+  return L.map((e,i)=>{const f=L[(i+n-1)%n],den=f.d[0]*e.d[1]-f.d[1]*e.d[0];if(Math.abs(den)<1e-6)return e.p.slice();const k=((e.p[0]-f.p[0])*e.d[1]-(e.p[1]-f.p[1])*e.d[0])/den;return[f.p[0]+f.d[0]*k,f.p[1]+f.d[1]*k]})}
 /* Dreiecke (Ohrenschneiden), Indizes */
 function pgTri(pg){const n=pg.length,idx=[...Array(n).keys()],out=[],cr=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);let g=0;while(idx.length>3&&g++<500){let cut=false;for(let k=0;k<idx.length;k++){const i0=idx[(k+idx.length-1)%idx.length],i1=idx[k],i2=idx[(k+1)%idx.length],A=pg[i0],B=pg[i1],C=pg[i2];if(cr(A,B,C)<=1e-9)continue;
     if(idx.some(j=>j!==i0&&j!==i1&&j!==i2&&cr(A,B,pg[j])>1e-9&&cr(B,C,pg[j])>1e-9&&cr(C,A,pg[j])>1e-9))continue;out.push([i0,i1,i2]);idx.splice(k,1);cut=true;break}if(!cut)break}if(idx.length===3)out.push([idx[0],idx[1],idx[2]]);return out}
@@ -4075,10 +4078,11 @@ function pgTri(pg){const n=pg.length,idx=[...Array(n).keys()],out=[],cr=(a,b,c)=
 function pgInner(pg){const X=pg.map(p=>p[0]),Y=pg.map(p=>p[1]),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);let b=null,bd=-1;for(let j=1;j<12;j++)for(let i=1;i<12;i++){const x=x0+(x1-x0)*i/12,y=y0+(y1-y0)*j/12;if(!inPg(x,y,pg))continue;const d=pgEdgeD(x,y,pg)-Math.hypot(x-(x0+x1)/2,y-(y0+y1)/2)*.08;if(d>bd){bd=d;b=[x,y]}}return b||[(x0+x1)/2,(y0+y1)/2]}
 function roomParent(R,r){let best=null;const pr=isPg(r),ar=rArea(r);R.forEach(p=>{if(p===r)return;const ap=rArea(p);if(!(ap>ar+1e-6))return;let ok;if(!pr&&!isPg(p))ok=r.x>=p.x-.01&&r.y>=p.y-.01&&r.x+r.w<=p.x+p.w+.01&&r.y+r.h<=p.y+p.h+.01;else{const P=pgOf(p);ok=pgOf(r).every(([x,y])=>inPgOn(x,y,P,.012))&&(()=>{const c=pgInner(pgOf(r));return inPg(c[0],c[1],P)})()}if(ok&&(!best||ap<rArea(best)))best=p});return best}
 const PLAN=(function(){
-  const NAMES=['Wohnen','Küche','Schlafen','Bad','Flur','Zimmer','Essen','Büro','WC','Reduit','Korridor','Kind'],SN=.1,MAG=.15;
+  const WT=.12,NAMES=['Wohnen','Küche','Schlafen','Bad','Flur','Zimmer','Essen','Büro','WC','Reduit','Korridor','Kind'],SN=.1,MAG=.15;
   let bgCal=false,calLine=null,wlMode=false,wsel=-1,lenHit=[],lenEd=null,mode=1,otype='fenster',osel=-1,vsel=null,fresh=false,cv,ctx,dpr=1,vw=0,vh=0,sc=40,ox=0,oy=0,sel=-1,drag=null,pts=new Map(),pinch=null,hist=[],bgImg=null,bgKey='';
   const T=t=>{try{return I18N.tr(t)}catch(_){return t}};
-  const P=()=>{if(!ROOM.plan)ROOM.plan={rooms:[],h:2.5};if(!ROOM.plan.rooms)ROOM.plan.rooms=[];return ROOM.plan};
+  let G3=null,inf3=null;
+  const P=()=>{if(G3)return G3;if(!ROOM.plan)ROOM.plan={rooms:[],h:2.5};if(!ROOM.plan.rooms)ROOM.plan.rooms=[];return ROOM.plan};
   const TY={tuer:['Tür',.9,2.05,0],fenster:['Fenster',1.2,1.4,.9],balkon:['Balkontür',.9,2.2,0],front:['Fensterfront',3,2.4,0],offen:['Offen',1,9,0]};
   const FLT=[['holz','Parkett','#d9bf96'],['natura','Naturafloor',''],['mikro','Mikrozement',''],['platten','Platten','#e2ded6'],['teppich','Teppich','#cdc4b6']];
   const flCols=t=>{const f=FLOORS.find(x=>x[0]===t);return f&&f[2]&&f[2].length?f[2]:null};
@@ -4109,24 +4113,29 @@ const PLAN=(function(){
     try{for(let j=0;j<walls.length;j++){const pw=j===curWall?state.pw:(walls[j]&&walls[j].pw);if(pw&&pw.r===w.id){pw.r=nr.id;const ins=pw.sd===inSide;pw.sd=F.side;if(ins)delete pw.o;else pw.o=1}}}catch(_){}
     WL().splice(i,1);wsel=-1;order();sel=rooms().indexOf(nr);fresh=false;try{syncWalls()}catch(_){}sheet();draw();save();toast(T(auto?'Abgeschlossene Fläche erkannt: ist jetzt ein eigener Raum mit eigenem Boden. „Zurück“ macht es rückgängig.':'Fläche ist jetzt ein eigener Raum mit eigenem Boden.'),4200);return true}
   /* Zwei Rechteck-Räume, deren gemeinsame Wand ganz offen ist, zu einem Raum (Freie Form, z. B. L-Form) verbinden */
-  function joinInfo(r,q){const R=rooms();if(!r||!q||r===q||isPg(r)||isPg(q))return null;if(roomParent(R,r)===q||roomParent(R,q)===r||roomParent(R,r)!==roomParent(R,q))return null;const e=.02;let sd=null,a0,a1;
-    if(Math.abs(r.x+r.w-q.x)<e){sd='e';a0=Math.max(r.y,q.y);a1=Math.min(r.y+r.h,q.y+q.h)}else if(Math.abs(q.x+q.w-r.x)<e){sd='w';a0=Math.max(r.y,q.y);a1=Math.min(r.y+r.h,q.y+q.h)}
-    else if(Math.abs(r.y+r.h-q.y)<e){sd='s';a0=Math.max(r.x,q.x);a1=Math.min(r.x+r.w,q.x+q.w)}else if(Math.abs(q.y+q.h-r.y)<e){sd='n';a0=Math.max(r.x,q.x);a1=Math.min(r.x+r.w,q.x+q.w)}else return null;if(a1-a0<.3)return null;
+  function joinInfo(r,q){const R=rooms();if(!r||!q||r===q||isPg(r)||isPg(q))return null;if(roomParent(R,r)===q||roomParent(R,q)===r||roomParent(R,r)!==roomParent(R,q))return null;const e=.02;let sd=null,a0,a1,gap=0;
+    const tr=g=>{if(Math.abs(r.x+r.w+g-q.x)<e){sd='e';a0=Math.max(r.y,q.y);a1=Math.min(r.y+r.h,q.y+q.h)}else if(Math.abs(q.x+q.w+g-r.x)<e){sd='w';a0=Math.max(r.y,q.y);a1=Math.min(r.y+r.h,q.y+q.h)}
+    else if(Math.abs(r.y+r.h+g-q.y)<e){sd='s';a0=Math.max(r.x,q.x);a1=Math.min(r.x+r.w,q.x+q.w)}else if(Math.abs(q.y+q.h+g-r.y)<e){sd='n';a0=Math.max(r.x,q.x);a1=Math.min(r.x+r.w,q.x+q.w)}};tr(0);if(!sd){tr(WT);if(sd)gap=WT}if(!sd||a1-a0<.3)return null;
+    /* Nachbar mit Wanddicke Abstand: offene Stellen auf einer der beiden Seiten zählen */
+    if(gap){const op={n:'s',s:'n',e:'w',w:'e'}[sd],hz=sd==='n'||sd==='s';let iv=[[a0,a1]];OP().forEach(o=>{if(o.t!=='offen'||!((o.r===r.id&&o.sd===sd)||(o.r===q.id&&o.sd===op)))return;const g=og(o);if(!g)return;const v0=Math.min(hz?g.A[0]:g.A[1],hz?g.B[0]:g.B[1]),v1=Math.max(hz?g.A[0]:g.A[1],hz?g.B[0]:g.B[1]);iv=iv.flatMap(([x0,x1])=>v1<=x0||v0>=x1?[[x0,x1]]:[[x0,v0],[v1,x1]].filter(z=>z[1]-z[0]>1e-3))});
+      const rest=iv.reduce((t,[x0,x1])=>t+x1-x0,0);return rest>.1*(a1-a0)?null:{sd,a0,a1,gap}}
     const toU=v=>sd==='e'?v-r.y:sd==='w'?r.y+r.h-v:sd==='n'?v-r.x:r.x+r.w-v,u0=Math.min(toU(a0),toU(a1)),u1=Math.max(toU(a0),toU(a1));let iv=[[u0,u1]];
     rawOpen(r,sd).list.forEach(({o,u0:o0,u1:o1})=>{if(o.t==='offen')iv=iv.flatMap(([x0,x1])=>o1<=x0||o0>=x1?[[x0,x1]]:[[x0,o0],[o1,x1]].filter(z=>z[1]-z[0]>1e-3))});const rest=iv.reduce((t,[x0,x1])=>t+x1-x0,0);if(rest>.1*(u1-u0))return null;return{sd,a0,a1}}
   function joinPartner(r){for(const q of rooms()){const J=joinInfo(r,q);if(J)return q}return null}
-  function joinRooms(r,q,auto){if(!joinInfo(r,q))return false;const A=(r.name||!q.name)&&(rArea(r)>=rArea(q)||!q.name)?r:q,Bq=A===r?q:r,J=joinInfo(A,Bq);
+  function joinRooms(r,q,auto){if(!joinInfo(r,q))return false;const A=(r.name||!q.name)&&(rArea(r)>=rArea(q)||!q.name)?r:q,Bq=A===r?q:r;let J=joinInfo(A,Bq),pushed=false;if(!J)return false;
+    /* Abstand (Wanddicke) zwischen den Räumen wird beim Öffnen zu Bodenfläche: Nachbarraum bis an den Raum ziehen */
+    if(J.gap){push();pushed=true;const g=J.gap,BO=OP().filter(o=>o.r===Bq.id);if(J.sd==='e'){Bq.x-=g;Bq.w+=g;BO.forEach(o=>{if(o.sd==='n'||o.sd==='s')o.c+=g})}else if(J.sd==='w')Bq.w+=g;else if(J.sd==='s'){Bq.y-=g;Bq.h+=g;BO.forEach(o=>{if(o.sd==='w'||o.sd==='e')o.c+=g})}else Bq.h+=g;['x','y','w','h'].forEach(k=>Bq[k]=Math.round(Bq[k]*1000)/1000);J=joinInfo(A,Bq);if(!J){lastAuto=null;undo();return false}}const fail=()=>{if(pushed){lastAuto=null;undo()}return false};
     /* Umriss der beiden Rechtecke (Rasterzellen, gemeinsame Kanten fallen weg) */
     const snapv=(v,arr)=>{for(const w of arr)if(Math.abs(w-v)<.02)return w;return v},XA=[A.x,A.x+A.w],YA=[A.y,A.y+A.h],bx=[snapv(Bq.x,XA),snapv(Bq.x+Bq.w,XA)],by=[snapv(Bq.y,YA),snapv(Bq.y+Bq.h,YA)];
     const xs=[...new Set([...XA,...bx].map(v=>Math.round(v*1000)/1000))].sort((p,q2)=>p-q2),ys=[...new Set([...YA,...by].map(v=>Math.round(v*1000)/1000))].sort((p,q2)=>p-q2),inA=(x,y)=>x>A.x&&x<A.x+A.w&&y>A.y&&y<A.y+A.h,inB=(x,y)=>x>bx[0]&&x<bx[1]&&y>by[0]&&y<by[1],E=new Map(),K=p=>p[0].toFixed(3)+','+p[1].toFixed(3);
     for(let i=0;i<xs.length-1;i++)for(let j=0;j<ys.length-1;j++){const cx=(xs[i]+xs[i+1])/2,cy=(ys[j]+ys[j+1])/2;if(!inA(cx,cy)&&!inB(cx,cy))continue;const c=[[xs[i],ys[j]],[xs[i+1],ys[j]],[xs[i+1],ys[j+1]],[xs[i],ys[j+1]]];for(let k=0;k<4;k++){const p=c[k],q2=c[(k+1)%4],kr=K(q2)+'>'+K(p);if(E.has(kr))E.delete(kr);else E.set(K(p)+'>'+K(q2),[p,q2])}}
-    const nx=new Map();E.forEach(([p,q2])=>nx.set(K(p),[p,q2]));if(nx.size!==E.size)return false;let st=[...nx.values()][0],cur=st,loop=[];for(let g=0;g<200;g++){loop.push(cur[0]);cur=nx.get(K(cur[1]));if(!cur)return false;if(cur===st)break}if(loop.length!==E.size)return false;
-    let pg=loop.filter((p,i)=>{const a=loop[(i+loop.length-1)%loop.length],b=loop[(i+1)%loop.length];return Math.abs((p[0]-a[0])*(b[1]-p[1])-(p[1]-a[1])*(b[0]-p[0]))>1e-6});if(pg.length<4)return false;
+    const nx=new Map();E.forEach(([p,q2])=>nx.set(K(p),[p,q2]));if(nx.size!==E.size)return fail();let st=[...nx.values()][0],cur=st,loop=[];for(let g=0;g<200;g++){loop.push(cur[0]);cur=nx.get(K(cur[1]));if(!cur)return fail();if(cur===st)break}if(loop.length!==E.size)return fail();
+    let pg=loop.filter((p,i)=>{const a=loop[(i+loop.length-1)%loop.length],b=loop[(i+1)%loop.length];return Math.abs((p[0]-a[0])*(b[1]-p[1])-(p[1]-a[1])*(b[0]-p[0]))>1e-6});if(pg.length<4)return fail();
     /* Öffnungen und gestaltete Wände vorher in Weltkoordinaten merken */
     const ids=[A.id,Bq.id],shared=(m)=>J.sd==='e'||J.sd==='w'?Math.abs(m[0]-(J.sd==='e'?A.x+A.w:A.x))<.03&&m[1]>J.a0-.02&&m[1]<J.a1+.02:Math.abs(m[1]-(J.sd==='s'?A.y+A.h:A.y))<.03&&m[0]>J.a0-.02&&m[0]<J.a1+.02;
     const ops=OP().filter(o=>ids.includes(o.r)).map(o=>{const g=og(o);return g?{o,m:[(g.A[0]+g.B[0])/2,(g.A[1]+g.B[1])/2],d:g.d}:null}).filter(Boolean);
     const wls=[];try{for(let j=0;j<walls.length;j++){const pw=j===curWall?state.pw:(walls[j]&&walls[j].pw);if(pw&&ids.includes(pw.r)){const rr=pw.r===A.id?A:Bq,sg=segOf(rr,pw.sd);if(sg)wls.push({pw,m:[(sg[0][0]+sg[1][0])/2,(sg[0][1]+sg[1][1])/2]})}}}catch(_){}
-    push();A.pg=pg.map(p=>p.slice());A.pe=pg.map((_,i)=>'p'+(i+1));A.pn=pg.length;A.name=A.name||Bq.name||'';if(!A.fl&&Bq.fl)A.fl=JSON.parse(JSON.stringify(Bq.fl));
+    if(!pushed)push();A.pg=pg.map(p=>p.slice());A.pe=pg.map((_,i)=>'p'+(i+1));A.pn=pg.length;A.name=A.name||Bq.name||'';if(!A.fl&&Bq.fl)A.fl=JSON.parse(JSON.stringify(Bq.fl));
     const onEdge=m=>{let bi=-1,bd=.04,bu=0;for(let i=0;i<pg.length;i++){const a=pg[i],b=pg[(i+1)%pg.length],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,dd=[(b[0]-a[0])/L,(b[1]-a[1])/L],u=(m[0]-a[0])*dd[0]+(m[1]-a[1])*dd[1],dist=Math.abs((m[0]-a[0])*dd[1]-(m[1]-a[1])*dd[0]);if(u>-.02&&u<L+.02&&dist<bd){bd=dist;bi=i;bu=u}}return bi<0?null:{i:bi,u:bu}};
     const del=new Set();ops.forEach(({o,m,d})=>{if(o.t==='offen'&&shared(m)){del.add(o);return}const h=onEdge(m);if(!h){del.add(o);return}const a=pg[h.i],b=pg[(h.i+1)%pg.length],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ed=[(b[0]-a[0])/L,(b[1]-a[1])/L];if((o.t==='tuer'||o.t==='balkon')&&d[0]*ed[0]+d[1]*ed[1]<0)o.f=(o.f||0)^1;o.r=A.id;o.sd=A.pe[h.i];o.c=Math.round(h.u*1000)/1000});
     P().open=OP().filter(o=>!del.has(o));wls.forEach(({pw,m})=>{const h=onEdge(m);if(h){pw.r=A.id;pw.sd=A.pe[h.i]}});
@@ -4369,7 +4378,8 @@ const PLAN=(function(){
   /* Rechteck → freie Form: Kanten behalten ihre Namen (n/e/s/w), Öffnungen werden ab Kantenanfang gemessen */
   function toPoly(S){if(isPg(S))return;OP().forEach(o=>{if(o.r!==S.id)return;if(o.sd==='s'||o.sd==='w'){const L=o.sd==='s'?S.w:S.h;o.c=Math.round((L-o.c)*1000)/1000;if(o.t==='tuer'||o.t==='balkon')o.f=(o.f||0)^1}});S.pg=pgOf(S).map(p=>p.slice());S.pe=['n','e','s','w'];S.pn=0;pgFix(S)}
   /* einrasten: an Kanten anderer Räume (magnetisch), sonst 10 cm */
-  function snap(v,axis,skip){let best=null,bd=MAG;rooms().forEach((r,i)=>{if(i===skip)return;const e=isPg(r)?r.pg.map(p=>p[axis?1:0]):axis?[r.y,r.y+r.h]:[r.x,r.x+r.w];e.forEach(q=>{const d=Math.abs(q-v);if(d<bd){bd=d;best=q}})});return best!=null?best:Math.round(v/SN)*SN}
+  /* Nachbarraum aussen: automatisch eine Wanddicke (12 cm) Abstand, damit beide Räume ihr volles Innenmass behalten; innen bündig */
+  function snap(v,axis,skip){let best=null,bd=MAG;rooms().forEach((r,i)=>{if(i===skip)return;const e=isPg(r)?r.pg.map(p=>p[axis?1:0]):axis?[r.y,r.y+r.h]:[r.x,r.x+r.w],lo=Math.min(...e),hi=Math.max(...e);e.forEach(q=>{const t=Math.abs(q-hi)<1e-6&&v>q?Math.round((q+WT)*1000)/1000:Math.abs(q-lo)<1e-6&&v<q?Math.round((q-WT)*1000)/1000:q,d=Math.abs(t-v);if(d<bd){bd=d;best=t}})});return best!=null?best:Math.round(v/SN)*SN}
   function fit(){kv0=null;const R=rooms(),bg=P().bg;let x0=0,y0=0,x1=8,y1=6;if(R.length){x0=Math.min(...R.map(r=>r.x));y0=Math.min(...R.map(r=>r.y));x1=Math.max(...R.map(r=>r.x+r.w));y1=Math.max(...R.map(r=>r.y+r.h))}
     else if(bg&&bgImg){x0=bg.x||0;y0=bg.y||0;x1=x0+(bg.w||10);y1=y0+(bg.w||10)*bgImg.height/bgImg.width}
     {const Wp=WL().flatMap(w=>[w.a,w.b]);if(Wp.length){if(!R.length){x0=1e9;y0=1e9;x1=-1e9;y1=-1e9}Wp.forEach(q=>{x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1])})}}
@@ -4586,7 +4596,18 @@ const PLAN=(function(){
     $('#planBgO').oninput=()=>{if(P().bg){P().bg.o=$('#planBgO').value/100;draw()}};$('#planBgO').onchange=()=>save();
     $('#planCalB').onclick=()=>calStart();$('#planCalX').onclick=()=>calEnd();$('#planCalOk').onclick=()=>calApply();$('#planCalL').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();calApply()}};$('#planCalL').oninput=()=>draw();
     $('#planBgDel').onclick=()=>{if(!P().bg)return;calEnd();push();delete P().bg;loadBg();bgCtl();draw();save()};list()}
-  return{north:v=>{if(v===undefined)return P().north||0;P().north=((Math.round(v)%360)+360)%360;save();draw()},clearHist:()=>{hist.length=0;sel=-1;osel=-1;try{fsel=-1}catch(_){}},kcol:()=>{const pl=ROOM.plan;return pl&&pl.kcol||null},furn:()=>FU().map(it=>({...it,geo:fGeo(it)})),area:pw=>{const r=anyR(pw.r);if(!r)return null;const I=wInfo(r,pw.sd,pw.o);return{W:I.len,H:I.h,gross:I.gross,net:I.net,nw:I.open.filter(q=>q.o.t!=='tuer'&&q.o.t!=='offen').length,nd:I.open.filter(q=>q.o.t==='tuer').length}},geo:()=>({rooms,h:()=>P().h||2.5,fin,SIDES,sidesOf,wallSeg,wallOpen,findWall,OP,og,wl:()=>WL().filter(w=>wLen(w)>=.05)}),label,wire,open,close,list,refresh:()=>{list();if(!$('#planV').hidden){loadBg();draw()}}}})();
+  /* Innenmass (Maler: Wand zu Wand): Raumstriche sind die fertigen Wandflächen, die Wand steht aussen. Für 3D wird jeder Raum um die halbe Wanddicke vergrössert; Seiten, an denen ein Nachbarraum direkt anliegt, bleiben (Wand mittig wie bisher) */
+  function inflate(pl,t){const R0=pl.rooms||[],segs=r=>sidesOf(r).map(sd=>[sd,wallSeg(r,sd)]),ALL=R0.map(r=>[r,segs(r)]);
+    const touch=(r,a,b)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.02)return false;const e=[(b[0]-a[0])/L,(b[1]-a[1])/L];return ALL.some(([r2,S2])=>r2!==r&&S2.some(([,[p,q]])=>{const l2=Math.hypot(q[0]-p[0],q[1]-p[1]);if(l2<.02)return false;if(((q[0]-p[0])*e[0]+(q[1]-p[1])*e[1])/l2>-.999)return false;
+      const on=z=>Math.abs((z[0]-a[0])*e[1]-(z[1]-a[1])*e[0])<.02;if(!on(p)||!on(q))return false;const u0=(p[0]-a[0])*e[0]+(p[1]-a[1])*e[1],u1=(q[0]-a[0])*e[0]+(q[1]-a[1])*e[1];return Math.min(L,Math.max(u0,u1))-Math.max(0,Math.min(u0,u1))>.05}))};
+    const SH=new Map(),rooms2=R0.map(r=>{const S=segs(r),o=S.map(([,[a,b]])=>touch(r,a,b)?0:t),sh={};
+      if(isPg(r)){const pg=r.pg,n=pg.length,L=[];for(let i=0;i<n;i++){const a=pg[i],b=pg[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,d=[(b[0]-a[0])/l,(b[1]-a[1])/l],m=[-d[1],d[0]];L.push({p:[a[0]-m[0]*o[i],a[1]-m[1]*o[i]],d})}
+        const np=L.map((e,i)=>{const f=L[(i+n-1)%n],den=f.d[0]*e.d[1]-f.d[1]*e.d[0];if(Math.abs(den)<1e-6)return e.p.slice();const k=((e.p[0]-f.p[0])*e.d[1]-(e.p[1]-f.p[1])*e.d[0])/den;return[f.p[0]+f.d[0]*k,f.p[1]+f.d[1]*k]});
+        S.forEach(([sd],i)=>{sh[sd]=-((np[i][0]-pg[i][0])*L[i].d[0]+(np[i][1]-pg[i][1])*L[i].d[1])});const X=np.map(q=>q[0]),Y=np.map(q=>q[1]),x=Math.min(...X),y=Math.min(...Y);SH.set(r.id,sh);const _o={};S.forEach(([sd],i)=>_o[sd]=o[i]);return{...r,_o,pg:np,x,y,w:Math.max(...X)-x,h:Math.max(...Y)-y}}
+      const O={};S.forEach(([sd],i)=>O[sd]=o[i]);sh.n=sh.s=O.w||0;sh.e=sh.w=O.n||0;SH.set(r.id,sh);return{...r,_o:O,x:r.x-(O.w||0),y:r.y-(O.n||0),w:r.w+(O.w||0)+(O.e||0),h:r.h+(O.n||0)+(O.s||0)}});
+    const open2=(pl.open||[]).map(o=>{const sh=SH.get(o.r);return sh&&sh[o.sd]?{...o,c:o.c+sh[o.sd]}:o});return{...pl,rooms:rooms2,open:open2}}
+  function in3(f){const pl=P();let k;try{k=JSON.stringify([pl.rooms,pl.open,pl.wl,pl.h])}catch(_){return f()}if(!inf3||inf3.k!==k){try{inf3={k,pl:inflate(pl,.06)}}catch(e){console.warn('Innenmass',e);return f()}}G3=inf3.pl;try{return f()}finally{G3=null}}
+  return{north:v=>{if(v===undefined)return P().north||0;P().north=((Math.round(v)%360)+360)%360;save();draw()},clearHist:()=>{hist.length=0;sel=-1;osel=-1;try{fsel=-1}catch(_){}},kcol:()=>{const pl=ROOM.plan;return pl&&pl.kcol||null},furn:()=>FU().map(it=>({...it,geo:fGeo(it)})),area:pw=>{const r=anyR(pw.r);if(!r)return null;const I=wInfo(r,pw.sd,pw.o);return{W:I.len,H:I.h,gross:I.gross,net:I.net,nw:I.open.filter(q=>q.o.t!=='tuer'&&q.o.t!=='offen').length,nd:I.open.filter(q=>q.o.t==='tuer').length}},in3,geo:()=>({rooms,h:()=>P().h||2.5,fin,SIDES,sidesOf,wallSeg,wallOpen,findWall,OP,og,wl:()=>WL().filter(w=>wLen(w)>=.05)}),label,wire,open,close,list,refresh:()=>{list();if(!$('#planV').hidden){loadBg();draw()}}}})();
 setTimeout(()=>{try{PLAN.wire()}catch(e){console.warn('Grundriss',e)}},0);
 
 /* ---------- Grundriss Schritt 4: ganze Wohnung in 3D (Übersicht, Begehen, VR-Brille). Eigenes WebGL, Daten aus ROOM.plan und den gestalteten Wänden ---------- */
@@ -4624,7 +4645,8 @@ const FLAT=(function(){
     catch(e){console.warn('3D Wand',e)}
     if(touched){loadWall(cur);hist.length=0;hist.push(...H0);future.length=0;future.push(...F0);try{syncUndo()}catch(_){}}return out}
   /* ---- Geometrie ---- */
-  function build(){const G=PLAN.geo(),R=G.rooms(),H=G.h(),B=new Map(),C=[];batches=[];ceil=[];RW=[];disp=null;if(!R.length){info=null;return}
+  function build(){return PLAN.in3(build0)}
+  function build0(){const G=PLAN.geo(),R=G.rooms(),H=G.h(),B=new Map(),C=[];batches=[];ceil=[];RW=[];disp=null;if(!R.length){info=null;return}
     const mat=(key,o)=>{if(!B.has(key))B.set(key,{v:[],...o});return B.get(key).v};
     const quad=(V,p,n,uv,tg)=>{const a=p[0],b=p[1],c=p[2],ok=dt(cr([b[0]-a[0],b[1]-a[1],b[2]-a[2]],[c[0]-a[0],c[1]-a[1],c[2]-a[2]]),n)>=0,o=ok?[0,1,2,0,2,3]:[0,2,1,0,3,2],t=tg||[1,0,0];o.forEach(i=>V.push(...p[i],...n,...uv[i],...t))};
     const faceX=(V,VX,a,d,n,off,f0,f1,hk,uvf,len)=>{if(!VX){face(V,a,d,n,off,f0,f1,0,H,hk,uvf,[0,len]);return}if(f0<-1e-4)face(VX,a,d,n,off,f0,Math.min(f1,0),0,H,hk,uvf);if(Math.min(f1,len)>Math.max(f0,0)+1e-4)face(V,a,d,n,off,Math.max(f0,0),Math.min(f1,len),0,H,hk,uvf);if(f1>len+1e-4)face(VX,a,d,n,off,Math.max(f0,len),f1,0,H,hk,uvf)};
@@ -4644,8 +4666,8 @@ const FLAT=(function(){
       cut=(iv,c0,c1)=>iv.flatMap(([s,e])=>{if(c1<=s||c0>=e)return[[s,e]];const o=[];if(c0>s)o.push([s,c0]);if(c1<e)o.push([c1,e]);return o}).filter(([s,e])=>e-s>.005);
     R.forEach(r=>{x0=Math.min(x0,r.x);z0=Math.min(z0,r.y);x1=Math.max(x1,r.x+r.w);z1=Math.max(z1,r.y+r.h);const dep=depth(r)*.003,kids=R.filter(c=>PAR.get(c)===r),par=PAR.get(r);
       /* Boden + Decke */
-      const ft=floorTile(r.fl),FV=mat('fl'+(r.fl?r.fl.t+r.fl.c:''),{tex:ft,col:[1,1,1]}),fx0=r.x+T2,fx1=r.x+r.w-T2,fz0=r.y+T2,fz1=r.y+r.h-T2,fu=(x,z)=>[x/ft.m,z/ft.m];
-      if(isPg(r)){const ip=pgInset(r.pg,T2);pgTri(ip).forEach(([i,j,k])=>{const A=ip[i],B2=ip[j],C2=ip[k];quad(FV,[[A[0],dep,A[1]],[B2[0],dep,B2[1]],[C2[0],dep,C2[1]],[C2[0],dep,C2[1]]],[0,1,0],[fu(...A),fu(...B2),fu(...C2),fu(...C2)]);quad(C,[[A[0],H,A[1]],[B2[0],H,B2[1]],[C2[0],H,C2[1]],[C2[0],H,C2[1]]],[0,-1,0],[[0,0],[1,0],[1,1],[1,1]])})}else{
+      const ft=floorTile(r.fl),FV=mat('fl'+(r.fl?r.fl.t+r.fl.c:''),{tex:ft,col:[1,1,1]}),FO=r._o||{},fx0=r.x+(FO.w?0:T2),fx1=r.x+r.w-(FO.e?0:T2),fz0=r.y+(FO.n?0:T2),fz1=r.y+r.h-(FO.s?0:T2),fu=(x,z)=>[x/ft.m,z/ft.m];
+      if(isPg(r)){const ip=pgInsetV(r.pg,sidesOf(r).map(sd=>FO[sd]?0:T2));pgTri(ip).forEach(([i,j,k])=>{const A=ip[i],B2=ip[j],C2=ip[k];quad(FV,[[A[0],dep,A[1]],[B2[0],dep,B2[1]],[C2[0],dep,C2[1]],[C2[0],dep,C2[1]]],[0,1,0],[fu(...A),fu(...B2),fu(...C2),fu(...C2)]);quad(C,[[A[0],H,A[1]],[B2[0],H,B2[1]],[C2[0],H,C2[1]],[C2[0],H,C2[1]]],[0,-1,0],[[0,0],[1,0],[1,1],[1,1]])})}else{
       quad(FV,[[fx0,dep,fz0],[fx1,dep,fz0],[fx1,dep,fz1],[fx0,dep,fz1]],[0,1,0],[fu(fx0,fz0),fu(fx1,fz0),fu(fx1,fz1),fu(fx0,fz1)]);
       quad(C,[[fx0,H,fz0],[fx1,H,fz0],[fx1,H,fz1],[fx0,H,fz1]],[0,-1,0],[[0,0],[1,0],[1,1],[0,1]])}
       const SD=sidesOf(r),PG=pgOf(r);SD.forEach((sd,ei)=>{const[a,b]=G.wallSeg(r,sd),len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<.02)return;const d=[(b[0]-a[0])/len,(b[1]-a[1])/len],n=[-d[1],d[0]],wo=G.wallOpen(r,sd),t0=isPg(r)?pgTrim(PG,ei,T2):T2,t1=isPg(r)?pgTrim(PG,(ei+1)%PG.length,T2):T2;
@@ -4779,7 +4801,8 @@ const FLAT=(function(){
   /* Tageszeit-Licht. Sonnenstand Schweiz (Frühling/Herbst): Morgen Ost-Südost tief, Mittag Süd hoch, Abend West-Südwest tief */
   let day='neutral',dayC=null;try{day=localStorage.getItem('ws-day')||'neutral'}catch(_){}
   const DAYS={morgen:{az:110,el:14,sunC:[1.0,.88,.74],amb:[.84,.86,.9],tint:[.97,.98,1.01]},mittag:{az:180,el:42,sunC:[1.0,.97,.92],amb:[.89,.89,.9],tint:[1.01,1.0,.99]},abend:{az:252,el:10,sunC:[1.0,.64,.38],amb:[.87,.81,.79],tint:[1.02,.95,.89],lamp:.5},nacht:{night:true,amb:[.2,.21,.25],tint:[.42,.42,.46],lamp:1}};
-  function dayP(){if(day==='neutral'||!DAYS[day])return{on:false};if(dayC&&dayC.k===day)return dayC;const Dd=DAYS[day],G=PLAN.geo(),th=(PLAN.north()||0)*Math.PI/180,Nv=[Math.sin(th),-Math.cos(th)],Ev=[Math.cos(th),Math.sin(th)],az=Dd.az*Math.PI/180,el=Dd.el*Math.PI/180,
+  function dayP(){return PLAN.in3(dayP0)}
+  function dayP0(){if(day==='neutral'||!DAYS[day])return{on:false};if(dayC&&dayC.k===day)return dayC;const Dd=DAYS[day],G=PLAN.geo(),th=(PLAN.north()||0)*Math.PI/180,Nv=[Math.sin(th),-Math.cos(th)],Ev=[Math.cos(th),Math.sin(th)],az=Dd.az*Math.PI/180,el=Dd.el*Math.PI/180,
       hx=Math.sin(az)*Ev[0]+Math.cos(az)*Nv[0],hz=Math.sin(az)*Ev[1]+Math.cos(az)*Nv[1],sun=[Math.cos(el)*hx,Math.sin(el),Math.cos(el)*hz],A=[],B=[],R=[];let n=0;
     try{G.OP().forEach(o=>{if(n>=12||!/^(fenster|balkon|front)$/.test(o.t))return;const q=G.og(o);if(!q||q.r.fw)return;if(sun[0]*q.n[0]+sun[2]*q.n[1]>=-.02)return;/* Sonne muss von aussen kommen */
       const cx=(q.A[0]+q.B[0])/2,cz=(q.A[1]+q.B[1])/2,y0=o.s||0,y1=Math.min(G.h(),(o.s||0)+o.h),r=q.r;A.push(cx,0,cz,q.w);B.push(q.d[0],q.d[1],y0,y1);R.push(r.x-.12,r.y-.12,r.x+r.w+.12,r.y+r.h+.12);n++})}catch(e){console.warn('Tageslicht',e)}
@@ -4904,7 +4927,8 @@ const FLAT=(function(){
     roomsUi();draw()}
   function inF(x,z,m){m=m??.25;return FB.some(b=>x>b[0]-m&&x<b[1]+m&&z>b[2]-m&&z<b[3]+m)}
   function freeSpot(r,v){if(!inF(v.px,v.pz)&&walkable(v.px,v.pz))return v;const dx=Math.sin(-v.wy),dz=-Math.cos(v.wy);let best=null,bd=1e9;for(let i=0;i<=24;i++)for(let j=-12;j<=12;j++){const x=v.px+dx*i*.12+dz*j*.12*-1,z=v.pz+dz*i*.12+dx*j*.12;if(x<r.x0+.3||x>r.x1-.3||z<r.z0+.3||z>r.z1-.3||(r.pg&&!inPg(x,z,r.pg))||inF(x,z)||!walkable(x,z))continue;const d=i*.6+Math.abs(j);if(d<bd){bd=d;best={px:x,pz:z,wy:v.wy}}}return best||v}
-  function pickView(r){const G=PLAN.geo(),pr=G.rooms().find(x=>x.id===r.id),W=r.x1-r.x0,D=r.z1-r.z0;let best='n',bs=-1;
+  function pickView(r){return PLAN.in3(()=>pickView0(r))}
+  function pickView0(r){const G=PLAN.geo(),pr=G.rooms().find(x=>x.id===r.id),W=r.x1-r.x0,D=r.z1-r.z0;let best='n',bs=-1;
     if(pr&&isPg(pr)&&r.pg){const P=r.pg;let bv=null;sidesOf(pr).forEach(sd=>{const[a,b]=G.wallSeg(pr,sd),L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,d=[(b[0]-a[0])/L,(b[1]-a[1])/L],n=[-d[1],d[0]],M=[(a[0]+b[0])/2,(a[1]+b[1])/2],dep=Math.max(...P.map(v=>(v[0]-M[0])*n[0]+(v[1]-M[1])*n[1])),wo=G.wallOpen(pr,sd),gl=wo.list.filter(q=>q.o.t!=='tuer'&&q.o.t!=='offen').reduce((t,q)=>t+(q.u1-q.u0),0),sc2=(G.findWall(pr.id,sd)>=0?100:0)+gl+dep*.6+L*.01;if(sc2>bs){bs=sc2;bv={M,n,dep}}});
       if(bv){let k=Math.max(.3,bv.dep-Math.min(.45,bv.dep*.15)),pt=null;for(let i=0;i<40&&k>.2;i++,k-=.15){const q=[bv.M[0]+bv.n[0]*k,bv.M[1]+bv.n[1]*k];if(inPg(q[0],q[1],P)&&pgEdgeD(q[0],q[1],P)>.3){pt=q;break}}if(!pt)pt=pgInner(P);return{px:pt[0],pz:pt[1],wy:Math.atan2(bv.n[0],bv.n[1])}}}
     if(pr)G.SIDES.forEach(sd=>{const wo=G.wallOpen(pr,sd),gl=wo.list.filter(q=>q.o.t!=='tuer'&&q.o.t!=='offen').reduce((t,q)=>t+(q.u1-q.u0),0),sc2=(G.findWall(pr.id,sd)>=0?100:0)+gl+(sd==='n'||sd==='s'?D:W)*.6+wo.len*.01;if(sc2>bs){bs=sc2;best=sd}});
