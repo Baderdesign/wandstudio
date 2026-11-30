@@ -2979,7 +2979,7 @@ $('#projSave').onclick=()=>saveProject();
   sure($('#projNew2'),'Neues leeres Projekt',()=>$('#projNew').click())}
 $('#projNew').onclick=async()=>{await flushSave();try{if(FLAT.isOpen())FLAT.close()}catch(_){}ROOM={type:'wohnen',furn:{},floor:{t:'holz',c:'#cfc3ae'}};try{PLAN.clearHist()}catch(_){}curProject=null;try{localStorage.removeItem('ws-last-proj')}catch(_){}$('#projName').value='';walls=[null];curWall=0;state._thumb='';loadWall(blankStd());$('#projSheet').hidden=true;toast('Neues Projekt begonnen.',1500)};
 $('#closeOv').onclick=()=>{$('#overlay').hidden=true};
-const APP_VER=215,APP_LABEL='1.0.3';
+const APP_VER=216,APP_LABEL='1.0.3';
 
 /* ---------- KI: Wand antippen – läuft auf eigener Seite (ki.html), damit genug Speicher frei ist ---------- */
 const AI=(function(){
@@ -4627,6 +4627,7 @@ const FLAT=(function(){
   function build(){const G=PLAN.geo(),R=G.rooms(),H=G.h(),B=new Map(),C=[];batches=[];ceil=[];RW=[];disp=null;if(!R.length){info=null;return}
     const mat=(key,o)=>{if(!B.has(key))B.set(key,{v:[],...o});return B.get(key).v};
     const quad=(V,p,n,uv,tg)=>{const a=p[0],b=p[1],c=p[2],ok=dt(cr([b[0]-a[0],b[1]-a[1],b[2]-a[2]],[c[0]-a[0],c[1]-a[1],c[2]-a[2]]),n)>=0,o=ok?[0,1,2,0,2,3]:[0,2,1,0,3,2],t=tg||[1,0,0];o.forEach(i=>V.push(...p[i],...n,...uv[i],...t))};
+    const faceX=(V,VX,a,d,n,off,f0,f1,hk,uvf,len)=>{if(!VX){face(V,a,d,n,off,f0,f1,0,H,hk,uvf,[0,len]);return}if(f0<-1e-4)face(VX,a,d,n,off,f0,Math.min(f1,0),0,H,hk,uvf);if(Math.min(f1,len)>Math.max(f0,0)+1e-4)face(V,a,d,n,off,Math.max(f0,0),Math.min(f1,len),0,H,hk,uvf);if(f1>len+1e-4)face(VX,a,d,n,off,Math.max(f0,len),f1,0,H,hk,uvf)};
     const DT=designTextures(G),fin=G.fin(),wc='#f0eee8',mU=(u,L)=>u<0?Math.min(1,-u/L):u>L?Math.max(0,2-u/L):u/L;
     /* Wandfläche zwischen u0..u1 / y0..y1 mit Löchern, auf Abstand off vom Wandstrich (in Richtung n) */
     function face(V,A,d,n,off,u0,u1,y0,y1,holes,uvf,brk){const xs=[u0,u1],ys=[y0,y1];(brk||[]).forEach(b=>{if(b>u0+1e-4&&b<u1-1e-4)xs.push(b)});holes.forEach(h=>{if(h.u1>u0&&h.u0<u1){xs.push(Math.max(u0,h.u0),Math.min(u1,h.u1));ys.push(h.v0,h.v1)}});
@@ -4669,9 +4670,9 @@ const FLAT=(function(){
          holes.forEach(h=>{if(h.t!=='offen')return;const at=u=>[a[0]+d[0]*u,a[1]+d[1]*u];if(!h.x0&&!h.nr0&&solidAt(at(h.u0)))h.u0=Math.min(h.u0+T2,h.u1);if(!h.x1&&!h.nr1&&solidAt(at(h.u1)))h.u1=Math.max(h.u1-T2,h.u0)})}
         const cov=kids.map(c=>colin(r,sd,c)).filter(Boolean);
         const dsg=DT.get(r.id+'|'+sd);let V,uvf;
-        if(dsg){V=mat('d'+r.id+sd,{tex:dsg,col:[1,1,1],rel:dsg.rel,wm:[len,H]});uvf=(u,y)=>[mU(u,len),y/H];if(dsg.rel&&dsg.rel.relief)RW.push({key:'d'+r.id+sd,A:a,d,n,len,H,holes,rel:dsg.rel})}
+        let VX=null;if(dsg){V=mat('d'+r.id+sd,{tex:dsg,col:[1,1,1],rel:dsg.rel,wm:[len,H]});VX=mat('d'+r.id+sd+'x',{tex:dsg,col:[1,1,1],rel:dsg.rel,wm:[len,H]});uvf=(u,y)=>[mU(u,len),y/H];if(dsg.rel&&dsg.rel.relief)RW.push({key:'d'+r.id+sd,A:a,d,n,len,H,holes,rel:dsg.rel})}
         else{const wi=G.findWall(r.id,sd),w=wi>=0?(wi===curWall?state:walls[wi]):null,bs=w&&w.base,fx=bs&&bs.on?bs.effect||'glatt':fin,cl=bs&&bs.on?bs.color||wc:wc,tl=finTile(fx,cl);V=mat('w'+fx+cl,{tex:tl,col:[1,1,1],rel:tl.rel,wm:[2,2]});uvf=(u,y)=>[u/2,y/2]}
-        {let fi=[[t0,len-t1]];cov.forEach(([c0,c1])=>fi=cut(fi,c0-T2,c1+T2));const hk=holes.filter(h=>!cov.some(([c0,c1])=>h.u0>=c0-.01&&h.u1<=c1+.01));fi.forEach(([f0,f1])=>face(V,a,d,n,T2,f0,f1,0,H,hk,uvf,[0,len]));reveals(mat('rev',{col:hex(wc)}),a,d,n,0,T2,hk.map(h=>h.nr0||h.nr1?{...h,x0:h.x0||h.nr0,x1:h.x1||h.nr1}:h),[dsg?(()=>{const tl=finTile(fin,wc);return mat('w'+fin+wc,{tex:tl,col:[1,1,1],rel:tl.rel,wm:[2,2]})})():V])}
+        {let fi=[[t0,len-t1]];cov.forEach(([c0,c1])=>fi=cut(fi,c0-T2,c1+T2));const hk=holes.filter(h=>!cov.some(([c0,c1])=>h.u0>=c0-.01&&h.u1<=c1+.01));fi.forEach(([f0,f1])=>faceX(V,VX,a,d,n,T2,f0,f1,hk,uvf,len));reveals(mat('rev',{col:hex(wc)}),a,d,n,0,T2,hk.map(h=>h.nr0||h.nr1?{...h,x0:h.x0||h.nr0,x1:h.x1||h.nr1}:h),[dsg?(()=>{const tl=finTile(fin,wc);return mat('w'+fin+wc,{tex:tl,col:[1,1,1],rel:tl.rel,wm:[2,2]})})():V])}
         /* Mauerkrone (Schnitt von oben) */
         const P=(u,o)=>[a[0]+d[0]*u+n[0]*o,H,a[1]+d[1]*u+n[1]*o];{let cs=[[0,len]];cov.forEach(([c0,c1])=>cs=cut(cs,c0,c1));holes.filter(h=>h.t==='offen').forEach(h=>{cs=cs.flatMap(([a0,a1])=>h.u1<=a0||h.u0>=a1?[[a0,a1]]:[[a0,h.u0],[h.u1,a1]].filter(x=>x[1]-x[0]>.005))});cs.forEach(([a0,a1])=>{const b0=a0<.001&&t0<0?t0:a0,b1=a1>len-.001&&t1<0?len-t1:a1;quad(mat('cap',{col:hex('#3b352b')}),[P(a0,0),P(a1,0),P(b1,T2),P(b0,T2)],[0,1,0],[[0,0],[1,0],[1,1],[0,1]])})}
         /* Aussenseite: wo kein Nachbarraum anschliesst */
@@ -4695,7 +4696,7 @@ const FLAT=(function(){
         const holes=G.OP().filter(o=>o.r===w.id).map(o=>{const q=G.og(o);return q?{u0:q.c-q.w/2,u1:q.c+q.w/2,t:o.t,v0:Math.min(H,o.s||0),v1:Math.min(H,(o.s||0)+o.h)}:null}).filter(h=>h&&h.v1-h.v0>.02);
         holes.forEach(h=>{if(h.t!=='offen')return;if(h.u0<.1){h.u0=u0;h.x0=1}if(h.u1>len-.1){h.u1=u1;h.x1=1}});
         /* Seite A (n) und B (-n): gestaltet oder Grundputz */
-        [['l',n,(u,y)=>[mU(u,len),y/H]],['r',[-n[0],-n[1]],(u,y)=>[1-mU(u,len),y/H]]].forEach(([sd,nn,duv])=>{const dsg=DT.get(w.id+'|'+sd);let VV=V,uf=uvf;if(dsg){VV=mat('d'+w.id+sd,{tex:dsg,col:[1,1,1],rel:dsg.rel,wm:[len,H]});uf=duv;if(dsg.rel&&dsg.rel.relief)RW.push({key:'d'+w.id+sd,A:a,d,n:nn,len,H,holes,rel:dsg.rel})}face(VV,a,d,nn,T2,u0,u1,0,H,holes,uf,[0,len]);reveals(mat('rev',{col:hex(wc)}),a,d,nn,0,T2,holes,[V])});
+        [['l',n,(u,y)=>[mU(u,len),y/H]],['r',[-n[0],-n[1]],(u,y)=>[1-mU(u,len),y/H]]].forEach(([sd,nn,duv])=>{const dsg=DT.get(w.id+'|'+sd);let VV=V,uf=uvf;let VX=null;if(dsg){VV=mat('d'+w.id+sd,{tex:dsg,col:[1,1,1],rel:dsg.rel,wm:[len,H]});VX=mat('d'+w.id+sd+'x',{tex:dsg,col:[1,1,1],rel:dsg.rel,wm:[len,H]});uf=duv;if(dsg.rel&&dsg.rel.relief)RW.push({key:'d'+w.id+sd,A:a,d,n:nn,len,H,holes,rel:dsg.rel})}faceX(VV,VX,a,d,nn,T2,u0,u1,holes,uf,len);reveals(mat('rev',{col:hex(wc)}),a,d,nn,0,T2,holes,[V])});
         if(!holes.some(h=>h.x0))quad(V,[Pq(u0,T2,0),Pq(u0,-T2,0),Pq(u0,-T2,H),Pq(u0,T2,H)],[-d[0],0,-d[1]],ze,[n[0],0,n[1]]);if(!holes.some(h=>h.x1))quad(V,[Pq(u1,-T2,0),Pq(u1,T2,0),Pq(u1,T2,H),Pq(u1,-T2,H)],[d[0],0,d[1]],ze,[-n[0],0,-n[1]]);
         {let cs=[[u0,u1]];holes.filter(h=>h.t==='offen').forEach(h=>{cs=cs.flatMap(([c0,c1])=>h.u1<=c0||h.u0>=c1?[[c0,c1]]:[[c0,h.u0],[h.u1,c1]].filter(x=>x[1]-x[0]>.005))});cs.forEach(([c0,c1])=>quad(mat('cap',{col:hex('#3b352b')}),[Pq(c0,-T2,H),Pq(c1,-T2,H),Pq(c1,T2,H),Pq(c0,T2,H)],[0,1,0],[[0,0],[1,0],[1,1],[0,1]]))}
         FWL.push({a,d,len,gap:holes.filter(h=>(h.t==='tuer'||h.t==='balkon'||h.t==='offen')&&h.v0<.05).map(h=>[h.u0,h.u1])})})}
