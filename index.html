@@ -2997,6 +2997,9 @@ $('#delWall').onclick=()=>{const b=$('#delWall');if(b.dataset.sure!=='1'){b.data
 /* ---------- Projekte (IndexedDB auf diesem Gerät) ---------- */
 function idb(){return new Promise((res,rej)=>{try{const r=indexedDB.open('wandstudio',1);r.onupgradeneeded=()=>r.result.createObjectStore('projects',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
 async function idbDo(mode,fn){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction('projects',mode),st=tx.objectStore('projects');let out;const rq=fn(st);if(rq)rq.onsuccess=()=>{out=rq.result};tx.oncomplete=()=>res(out);tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error||new DOMException('Speichern abgebrochen','AbortError'))})}
+/* v239: toBlob liefert unter Speicherdruck (iPhone) manchmal null – dann über toDataURL */
+function toBlobSafe(c,type,q){return new Promise(res=>{let done=false;const fb=()=>{if(done)return;done=true;try{const u=c.toDataURL(type,q),b=atob(u.split(',')[1]),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);res(new Blob([a],{type}))}catch(e){res(new Blob([],{type}))}};
+  try{c.toBlob(b=>{if(b&&b.size){done=true;res(b)}else fb()},type,q)}catch(_){fb()}})}
 function serWall(w){const o={...w};o.img=w.img?w.img.toDataURL('image/jpeg',.88):null;return o}
 function projData(){walls[curWall]=captureWall();state._thumb=walls[curWall].thumb;const used=new Set();walls.forEach(w=>w&&w.layers.forEach(l=>used.add(l.pattern)));
   const customs=[...used].filter(k=>PATTERNS[k]&&PATTERNS[k].custom&&!PATTERNS[k].preset&&PATTERNS[k].srcC).map(k=>({key:k,label:PATTERNS[k].label,src:PATTERNS[k].srcC.toDataURL('image/png'),th:PATTERNS[k].th,light:PATTERNS[k].light}));
@@ -3059,7 +3062,7 @@ $('#projSave').onclick=()=>saveProject();
   sure($('#projNew2'),'Neues leeres Projekt',()=>$('#projNew').click())}
 $('#projNew').onclick=async()=>{await flushSave();try{if(FLAT.isOpen())FLAT.close()}catch(_){}ROOM={type:'wohnen',furn:{},floor:{t:'holz',c:'#cfc3ae'}};try{PLAN.clearHist()}catch(_){}curProject=null;try{localStorage.removeItem('ws-last-proj')}catch(_){}$('#projName').value='';walls=[null];curWall=0;state._thumb='';loadWall(blankStd());$('#projSheet').hidden=true;toast('Neues Projekt begonnen.',1500)};
 $('#closeOv').onclick=()=>{$('#overlay').hidden=true};
-const APP_VER=238,APP_LABEL='1.0.3';
+const APP_VER=239,APP_LABEL='1.0.3';
 
 /* ---------- KI: Wand antippen – läuft auf eigener Seite (ki.html), damit genug Speicher frei ist ---------- */
 const AI=(function(){
@@ -3203,7 +3206,7 @@ function sheetPages(src){const PW=src.width,PH=Math.round(PW*297/210),TOP=60,BOT
     t.drawImage(src,0,y0,PW,y1-y0,0,first?0:TOP,PW,y1-y0);pages.push(c);y0=y1;first=false}
   if(pages.length>1)pages.forEach((c,i)=>{const t=c.getContext('2d');t.fillStyle='#6e5f44';t.font='500 18px "Archivo",system-ui,sans-serif';t.textAlign='right';t.fillText((i+1)+' / '+pages.length,PW-70,PH-30)});
   return pages}
-async function canvasJpeg(c,q){const b=await new Promise(r=>c.toBlob(r,'image/jpeg',q));return new Uint8Array(await b.arrayBuffer())}
+async function canvasJpeg(c,q){const b=await toBlobSafe(c,'image/jpeg',q);return new Uint8Array(await b.arrayBuffer())}
 async function makePdf(pages){const enc=new TextEncoder(),parts=[],offs=[];let len=0;const push=x=>{const u=typeof x==='string'?enc.encode(x):x;parts.push(u);len+=u.length};
   const n=pages.length,W=595.28,H=841.89;push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
   const obj=(id,body)=>{offs[id]=len;push(id+' 0 obj\n');body.forEach(push);push('\nendobj\n')};
@@ -3238,7 +3241,7 @@ function kpdfKeep(){KP.set('area',$('#kpArea').checked?'1':'0');KP.set('pid',cur
 let kpT=0;['kpTitle','kpNote','kpPrice','kpArea'].forEach(id=>$('#'+id).addEventListener(id==='kpArea'?'change':'input',()=>{kpdfKeep();clearTimeout(kpT);kpT=setTimeout(kpdfPrev,id==='kpArea'?0:500)}));
 async function kpdfRun(mode){const btn=mode==='img'?$('#kpImg'):mode==='save'?$('#kpSave'):$('#kpShare');const old=btn.textContent;btn.disabled=true;btn.textContent=I18N.tr('Wird erstellt …');
   try{kpdfKeep();const nm=kpdfName();let b,fn;
-    if(mode==='img'){b=await new Promise(r=>makeSheet(kpdfOpts()).toBlob(r,'image/jpeg',.88));fn=nm+'.jpg'}else{{const c0=makeSheet(kpdfOpts());b=await makePdf(sheetPages(c0).concat(fotoPages(c0.width)))}fn=nm+'.pdf'}
+    if(mode==='img'){b=await toBlobSafe(makeSheet(kpdfOpts()),'image/jpeg',.88);fn=nm+'.jpg'}else{{const c0=makeSheet(kpdfOpts());b=await makePdf(sheetPages(c0).concat(fotoPages(c0.width)))}fn=nm+'.pdf'}
     const r=mode==='save'?(saveBlob(b,fn),'save'):await shareOrSave(b,fn,I18N.tr('Ihre Wandgestaltung'));
     if(r==='save')toast(I18N.tr('Gespeichert')+': '+fn,3200)}
   catch(e){console.error(e);toast(I18N.tr('Das hat nicht geklappt. Bitte nochmals versuchen.'),3200)}
@@ -4988,7 +4991,7 @@ const FLAT=(function(){
     const oc=document.createElement('canvas');oc.width=W;oc.height=Hh2;const x=oc.getContext('2d'),im=x.createImageData(W,Hh2);/* Belichtung wie ein Fotograf: helle Stellen knapp unter Weiss, dann sanfte S-Kurve */const hs=new Uint32Array(256);for(let q=0;q<acc.length;q+=3)hs[Math.min(255,(acc[q]*.3+acc[q+1]*.59+acc[q+2]*.11)/done|0)]++;let cu=0,p98=255;for(let v=0;v<256;v++){cu+=hs[v];if(cu>=acc.length/3*.98){p98=Math.max(v,40);break}}const gn=Math.min(day==='nacht'?1.6:1.3,Math.max(1,238/p98))/done,LUT=new Uint8ClampedArray(1024);for(let v=0;v<1024;v++){const t=Math.min(1,v/1023),c=t*t*(3-2*t);LUT[v]=255*(t+(c-t)*.22)}const tm=v=>LUT[Math.min(1023,v*gn*4.012|0)];for(let yy=0;yy<Hh2;yy++){const sr=(Hh2-1-yy)*W;for(let xx=0;xx<W;xx++){const a=(sr+xx)*3,o=(yy*W+xx)*4;im.data[o]=tm(acc[a]);im.data[o+1]=tm(acc[a+1]);im.data[o+2]=tm(acc[a+2]);im.data[o+3]=255}}x.putImageData(im,0,0);
     const lab=(T(({neutral:'Neutral',morgen:'Morgen',mittag:'Mittag',abend:'Abend',nacht:'Nacht'})[day]||'Neutral'));const F={c:oc,lab,url:oc.toDataURL('image/jpeg',.9)};(window.WSFOTOS=window.WSFOTOS||[]).unshift(F);if(WSFOTOS.length>4)WSFOTOS.length=4;F.pdf=true;
     $('#fpImg').src=F.url;$('#fpPdf').checked=true;$('#fpPdf').onchange=()=>{F.pdf=$('#fpPdf').checked};$('#flatPhotoSheet').hidden=false;
-    const blob=()=>new Promise(r=>oc.toBlob(r,'image/jpeg',.92)),fn=()=>'Foto-Bild '+new Date().toISOString().slice(0,10)+'.jpg';
+    const blob=()=>toBlobSafe(oc,'image/jpeg',.92),fn=()=>'Foto-Bild '+new Date().toISOString().slice(0,10)+'.jpg';
     $('#fpSave').onclick=async()=>{saveBlob(await blob(),fn());toast(T('Gespeichert')+': '+fn(),2600)};$('#fpShare').onclick=async()=>{const r=await shareOrSave(await blob(),fn(),T('Ihre Wandgestaltung'));if(r==='save')toast(T('Gespeichert')+': '+fn(),2600)};$('#fpClose').onclick=()=>{$('#flatPhotoSheet').hidden=true}}
   function dayUi(){document.querySelectorAll('#flatDay [data-day]').forEach(b=>{b.classList.toggle('on',b.dataset.day===day);b.setAttribute('aria-pressed',b.dataset.day===day?'true':'false')});const ni=document.querySelector('#flatNorth i');if(ni)ni.style.transform='rotate('+(PLAN.north()||0)+'deg)'}
   function scene(M,withCeil,eye){g.useProgram(pr);const U=n=>g.getUniformLocation(pr,n);g.uniformMatrix4fv(U('uM'),false,new Float32Array(M));g.uniform1f(U('uPhoto'),PH?1:0);if(PH){const D=PH;g.uniform1f(U('uDay'),1);g.uniform3fv(U('uSun'),D.sun);g.uniform3fv(U('uSunC'),D.sunC);g.uniform3fv(U('uAmb'),D.fill);g.uniform1f(U('uWinN'),0);g.uniform1f(U('uLN'),D.ln||0);if(D.ln)g.uniform4fv(U('uLP'),D.LP);g.uniform1f(U('uSMs'),D.sunOn?SMN:0);g.uniformMatrix4fv(U('uLM'),false,D.LM1);g.uniformMatrix4fv(U('uLM2'),false,D.LM2);g.uniform3fv(U('uSkyD'),D.skyD);g.uniform3fv(U('uSkyC'),D.skyC);g.activeTexture(g.TEXTURE3);g.bindTexture(g.TEXTURE_2D,D.T1.tex);g.uniform1i(U('uSM'),3);g.activeTexture(g.TEXTURE4);g.bindTexture(g.TEXTURE_2D,D.T2.tex);g.uniform1i(U('uSM2'),4);g.activeTexture(g.TEXTURE0)}else{const D=dayP();g.uniform1f(U('uDay'),D.on?1:0);if(D.on){g.uniform3fv(U('uSun'),D.sun);g.uniform3fv(U('uSunC'),D.sunC);g.uniform3fv(U('uAmb'),D.amb);g.uniform1f(U('uWinN'),D.n);if(D.n){g.uniform4fv(U('uWA'),D.A);g.uniform4fv(U('uWB'),D.B);g.uniform4fv(U('uWR'),D.R)}g.uniform1f(U('uLN'),D.ln||0);if(D.ln)g.uniform4fv(U('uLP'),D.LP);const M2=smEnsure(D);g.useProgram(pr);g.uniform1f(U('uSMs'),M2?SMN:0);if(M2){g.uniformMatrix4fv(U('uLM'),false,M2.LM);g.activeTexture(g.TEXTURE3);g.bindTexture(g.TEXTURE_2D,M2.tex);g.uniform1i(U('uSM'),3);g.activeTexture(g.TEXTURE0)}}}g.uniform1i(U('uTex'),0);g.uniform1i(U('uHgt'),1);g.uniform1i(U('uMic'),2);g.uniform1f(U('uH'),info?info.H:2.5);g.uniform3fv(U('uEye'),eye||[0,10,0]);
