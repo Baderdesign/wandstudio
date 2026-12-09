@@ -1,9 +1,12 @@
 /* Wandstudio – Offline-Speicher */
-const APP='ws-app-v7', ST = 'ws-stencils-v1', EXT = 'ws-ext-v1';
+const APP='ws-app-v9', ST = 'ws-stencils-v1', EXT = 'ws-ext-v1';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+// Bilder der App (Vorlagen, Oberflächen, Möbelfotos): beim Installieren gleich mitspeichern, damit alles offline geht
+const IMG = [];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))
+    .then(() => Promise.allSettled(IMG.map(u => c.match(u).then(hit => hit || fetch(u).then(r => { if (r.ok) return c.put(u, r); })))))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => ![APP, ST, EXT].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
