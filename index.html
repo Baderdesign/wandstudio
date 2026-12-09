@@ -1206,7 +1206,9 @@ window.WSERR=(function(){const Q=[],seen=new Set();let sent=0,busy=false;
   return{add,flush,queue:()=>Q.slice()}})();
 (()=>{
 const $=s=>document.querySelector(s);
-const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;try{const D=window.__wsDiag||(window.__wsDiag={mk:0,px:0,bad:0,nul:0});D.mk++;D.px+=w*h;try{(D.refs||(D.refs=[])).push(new WeakRef(c));if(D.refs.length>3000)D.refs=D.refs.filter(r=>{const x=r.deref();return x&&x.width})}catch(_){}if(c.width!==w||c.height!==h)D.bad++}catch(_){}return c};
+/* v230 Prüfversion: zählt, wenn das Gerät eine Zeichenfläche verweigert (getContext liefert nichts) */
+try{const _gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){const r=_gc.call(this,t,o);if(!r&&t==='2d'){const D=window.__wsDiag||(window.__wsDiag={mk:0,px:0,bad:0,nul:0});D.nul++}return r}}catch(_){}
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
 const cv=$('#cv'),ctx=cv.getContext('2d');
@@ -1308,7 +1310,7 @@ const future=[];
 function syncUndo(){const b=document.getElementById('undoBtn');if(b)b.disabled=!hist.length;const r=document.getElementById('redoBtn');if(r)r.disabled=!future.length}
 function undo(){const o=hist.pop();if(!o)return;future.push(snap());restoreSnap(o)}
 function redo(){const o=future.pop();if(!o)return;hist.push(snap());restoreSnap(o)}
-function restoreSnap(o){Object.assign(state.base,o.base);state.layers=o.layers;state.layers.forEach(l=>{if(!PATTERNS[l.pattern]&&(window.wsPresetsReady||!/^eigen\d+$/.test(l.pattern||'')))l.pattern=firstPat()});state.sel=o.sel;state.scene=cloneScene(o.scene);state.extraWalls=(o.extraWalls||[]).map(x=>({scene:{...x.scene}}));state.wallM=o.wallM;state.wallH=o.wallH||2.45;state.wallW=o.wallW||null;state.shade=o.shade;state.poly=o.poly;state.outline=o.outline;state.holes=o.holes||[];state.ptSel=null;state.gi=cloneGi(o.gi);if('wallReady' in o){state.wallReady=o.wallReady;state.editWall=o.editWall;state.editOut=o.editOut}homo=computeHomo();try{refitFlat()}catch(_){}
+function restoreSnap(o){Object.assign(state.base,o.base);state.layers=o.layers;state.layers.forEach(l=>{if(!PATTERNS[l.pattern]&&!/^(eigen\d+|dec_)/.test(l.pattern||''))l.pattern=firstPat()});state.sel=o.sel;state.scene=cloneScene(o.scene);state.extraWalls=(o.extraWalls||[]).map(x=>({scene:{...x.scene}}));state.wallM=o.wallM;state.wallH=o.wallH||2.45;state.wallW=o.wallW||null;state.shade=o.shade;state.poly=o.poly;state.outline=o.outline;state.holes=o.holes||[];state.ptSel=null;state.gi=cloneGi(o.gi);if('wallReady' in o){state.wallReady=o.wallReady;state.editWall=o.editWall;state.editOut=o.editOut}homo=computeHomo();try{refitFlat()}catch(_){}
   lastSnapStr=hist.length?snapStr(hist[hist.length-1]):'';lastHistKey='';shadeMap=null;syncWall();syncBase();syncLayers();scaleTxt();syncUndo();schedule()}
 
 /* ---------- NCS (Annäherung) ---------- */
@@ -1974,6 +1976,10 @@ function handMaskPts(pp,wpx,st,seed){if(st.box)return handMaskBox(pp,st,seed);if
   t.globalCompositeOperation='source-in';t.fillStyle=pat;t.fillRect(0,0,W,H);t.globalCompositeOperation='source-over';return handC}
 /* Schwamm/Wischen mit Farbe auf der ganzen Wand: über Schablonen auf der Schablone, daneben auf der Wand. Punkte relativ zur Wand (0..1) */
 let wallHandC=null,wallHandK='';
+/* v231: nach dem Zeichnen anderer Wände (3D) die Zwischenflächen in fremder Grösse freigeben. Sie werden bei Bedarf in der richtigen Grösse neu angelegt (jede Stelle prüft Breite/Höhe). */
+function trimSized(){const off=c=>c&&c.width&&(c.width!==W||c.height!==H);const fr=c=>{try{c.width=0;c.height=0}catch(_){}};
+  try{if(off(handC))fr(handC);if(off(wallHandC)){fr(wallHandC);wallHandK=''}if(off(reliefC))fr(reliefC);if(off(calU)){[calU,calT,calF].forEach(fr)}calPool.forEach(c=>{if(off(c))fr(c)});
+    const tag=W+'x'+H+'|';[...texCache.keys()].forEach(k=>{if(typeof k==='string'&&/\d+x\d+\|/.test(k)&&!k.includes(tag))texCache.delete(k)})}catch(e){console.warn('trimSized',e)}}
 function wallHand(w){const A=(state.base&&state.base.hand)||[];if(!A.length)return;
   if(!wallHandC||wallHandC.width!==W||wallHandC.height!==H){wallHandC=mk(W,H);wallHandK=''}
   const n=A.length-1,k=n+'|'+A.slice(0,n).map(x=>x.r?x.r.map(v=>v.toFixed(4)).join('/')+x.c+(x.fx||''):x.pts.length).join(',')+'|'+W+'x'+H+'|'+pxPerCm().toFixed(3)+'|'+(A[0]&&A[0].s);
@@ -2833,7 +2839,7 @@ function captureWall(){if(state.editPart>=0)exitPart(true);return{role:state.rol
   wallM:state.wallM,wallH:state.wallH,wallW:state.wallW,shade:state.shade,base:{...state.base},layers:JSON.parse(JSON.stringify(state.layers)),sel:state.sel,scene:{...(state.scene||{})},
   wallReady:!!state.wallReady,keepDesign:!!state.keepDesign,gi:cloneGi(state.gi),PW,PH,W,H,thumb:wallThumb(),rf:rfGet(),pw:state.pw||null}}
 function loadWall(w){if(w.rf)rfSet(w.rf);else if(!(w.role==='main'||walls.length<=1))rfSet({});try{syncRoomUi()}catch(e){}partHold=null;state.editPart=-1;try{$('#partBanner').hidden=true}catch(e){}state.role=w.role;state.pw=w.pw||null;state.parts=JSON.parse(JSON.stringify(w.parts||[]));state.src=w.src;state.wallW=w.wallW;state.wallH=w.wallH;if(w.src==='std')stdGeom();stdWidthCss();state.img=w.img;state.poly=w.poly.map(p=>p.slice());state.outline=w.outline?w.outline.map(p=>p.slice()):null;state.holes=(w.holes||[]).map(h=>h.map(p=>p.slice()));
-  state.wallM=w.wallM;state.wallH=w.wallH;state.wallW=w.wallW;state.shade=w.shade;delete state.base.hand;Object.assign(state.base,w.base);state.layers=JSON.parse(JSON.stringify(w.layers));state.layers.forEach(l=>{if(!PATTERNS[l.pattern]&&(window.wsPresetsReady||!/^eigen\d+$/.test(l.pattern||'')))l.pattern=firstPat()});
+  state.wallM=w.wallM;state.wallH=w.wallH;state.wallW=w.wallW;state.shade=w.shade;delete state.base.hand;Object.assign(state.base,w.base);state.layers=JSON.parse(JSON.stringify(w.layers));state.layers.forEach(l=>{if(!PATTERNS[l.pattern]&&!/^(eigen\d+|dec_)/.test(l.pattern||''))l.pattern=firstPat()});
   state.sel=w.sel&&state.layers.some(l=>l.id===w.sel)?w.sel:(state.layers.length?state.layers[state.layers.length-1].id:null);state.scene={...(w.scene||{})};state.gi=cloneGi(w.gi);if(state.tool[0]==='g')state.tool='move';state.wallReady=w.wallReady;state.keepDesign=w.keepDesign;
   PW=w.PW;PH=w.PH;W=w.W;H=w.H;state.editOut=false;state.ptSel=null;state.editWall=state.src==='foto'&&!state.wallReady;state.corners=[];
   hist.length=0;future.length=0;lastSnapStr='';syncUndo();ensure();if(state.src==='foto')detectCorners();
@@ -2995,7 +3001,7 @@ $('#projSave').onclick=()=>saveProject();
   sure($('#projNew2'),'Neues leeres Projekt',()=>$('#projNew').click())}
 $('#projNew').onclick=async()=>{await flushSave();try{if(FLAT.isOpen())FLAT.close()}catch(_){}ROOM={type:'wohnen',furn:{},floor:{t:'holz',c:'#cfc3ae'}};try{PLAN.clearHist()}catch(_){}curProject=null;try{localStorage.removeItem('ws-last-proj')}catch(_){}$('#projName').value='';walls=[null];curWall=0;state._thumb='';loadWall(blankStd());$('#projSheet').hidden=true;toast('Neues Projekt begonnen.',1500)};
 $('#closeOv').onclick=()=>{$('#overlay').hidden=true};
-const APP_VER=229,APP_LABEL='1.0.3';
+const APP_VER=231,APP_LABEL='1.0.3';
 
 /* ---------- KI: Wand antippen – läuft auf eigener Seite (ki.html), damit genug Speicher frei ist ---------- */
 const AI=(function(){
@@ -3243,7 +3249,7 @@ DECORAMA.forEach(([code,src,realH,group,info])=>{PATTERNS['dec_'+code.replace(/\
 /* Vorlagen (v226): Bilder liegen als Dateien im Ordner img/ – alle gleichzeitig laden, in fester Reihenfolge einsetzen.
    Feste Schlüssel eigen1…eigenN: so passen gespeicherte Projekte auf jedem Gerät, auch wenn ein Bild später kommt. */
 customN=Math.max(customN,PRESETS.length);
-(function(){const ims=PRESETS.map(p=>new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=p[1]}));
+(function(){const ims=PRESETS.map(p=>new Promise(r=>{let n=0;const go=()=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>{if(n++<2)setTimeout(go,400);else{r(null);console.warn('Vorlage nicht geladen',p[0])}};im.src=p[1]};go()}));
   (async()=>{for(let i=0;i<PRESETS.length;i++){const im=await ims[i];if(!im)continue;const [n,,rh,fl,inf]=PRESETS[i];try{const k=addCustom(im,n,rh,fl,'eigen'+(i+1));if(inf)PATTERNS[k].info=inf}catch(e){console.warn(e)}}window.wsPresetsReady=true;try{syncLayers();schedule()}catch(_){}})()})();
 /* ---------- 3D-Ansicht: echte Oberflächen mit Höhe, Licht und Schatten ---------- */
 const V3=(function(){
@@ -3762,11 +3768,11 @@ void main(){vec3 n0=normalize(vN);vec3 n=n0;if(uHas>.5){float dx=hh(vUV+vec2(uTx
     /* Höhe in 3D: Relief = Putz durch Schablone (etwa 3 mm), sonst nur eine Farbschicht */const lh=L=>L.relief?165:24;
     const G=state.gi,gOn=!!(G&&G.on&&G.strokes.length);let gMask=null;
     if(gOn){gMask=mk(W,H);gMask.getContext('2d').drawImage(strokeMask(G.strokes,([u,v])=>[u*W,v*H],W,G.seed),0,0);addMask(t=>t.drawImage(gMask,0,0),120,false)}
-    state.layers.forEach(L=>{if(L.island&&L.istrokes&&L.istrokes.length){const m=mk(W,H);m.getContext('2d').drawImage(islandMask(L),0,0);addMask(t=>t.drawImage(m,0,0),120,false);addMask(t=>drawLayer(t,Lf(L),m),lh(L),L.metallic,!!ROUGH_FX[L.fx])}
+    const tmpC=[];state.layers.forEach(L=>{if(L.island&&L.istrokes&&L.istrokes.length){const m=mk(W,H);tmpC.push(m);m.getContext('2d').drawImage(islandMask(L),0,0);addMask(t=>t.drawImage(m,0,0),120,false);addMask(t=>drawLayer(t,Lf(L),m),lh(L),L.metallic,!!ROUGH_FX[L.fx])}
       else if(!L.island)addMask(t=>drawLayer(t,Lf(L),gOn?gMask:null),lh(L),L.metallic,!!ROUGH_FX[L.fx])});
     const el=mk(W,H),et=el.getContext('2d');if(state.src==='std'){et.setTransform(f,0,0,f,0,0);drawStdFg(et,null,true);et.setTransform(1,0,0,1,0,0);lt.drawImage(el,0,0)}
     const hd=ht.getImageData(0,0,W,H).data,md=mt.getImageData(0,0,W,H).data,ed=et.getImageData(0,0,W,H).data,out=new Uint8Array(W*H*4);
-    let hb=new Float32Array(W*H),mb=new Float32Array(W*H);for(let i=0;i<W*H;i++){hb[i]=hd[i*4];mb[i]=md[i*4]}
+    /* v231: Hilfsflächen sind ausgelesen – sofort freigeben (iPhone: Speichergrenze für Zeichenflächen) */[hC,mC,tmp,el,gMask,...tmpC].forEach(c=>{if(c){c.width=0;c.height=0}});let hb=new Float32Array(W*H),mb=new Float32Array(W*H);for(let i=0;i<W*H;i++){hb[i]=hd[i*4];mb[i]=md[i*4]}
     const blur=a=>{const o=new Float32Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let sm=0,c=0;for(let dy=-1;dy<=1;dy++){const yy=y+dy;if(yy<0||yy>=H)continue;for(let dx=-1;dx<=1;dx++){const xx=x+dx;if(xx<0||xx>=W)continue;sm+=a[yy*W+xx];c++}}o[y*W+x]=sm/c}return o};
     hb=blur(hb);mb=blur(mb);
     for(let i=0;i<W*H;i++){out[i*4]=hb[i];out[i*4+1]=mb[i];out[i*4+2]=ed[i*4+3]>127?255:0;out[i*4+3]=255}
@@ -3935,7 +3941,7 @@ $('#vwFurn').onclick=()=>{v.furn=!v.furn;if(!v.furn)fSel=null;else{v.top=true;v.
       const lmr=lm?lm[i*4]/255:0,lmg=lm?lm[i*4+1]/255:0,lmb=lm?lm[i*4+2]/255:0,ma=Math.max(0,Math.min(1,S.hgt[si]-(1-dv)*1.6)),hm=ma*S.P.macroAmp*(1-lmb)+lmr*4.6;if(lmr>mx)mx=lmr;
       hd[i*4]=Math.max(0,Math.min(255,Math.round(hm/6*255)));hd[i*4+1]=Math.round((1-lmb)*255);hd[i*4+2]=Math.round(lmg*255);hd[i*4+3]=255}}
     alb.getContext('2d').putImageData(A,0,0);hg.getContext('2d').putImageData(HG,0,0);return{alb,hgt:hg,mic:micCanvas(eff,S),micA:S.P.microAmp||0,relief:mx>.3}}
-  function flatMaps(){const M=buildMaps(),eff=state.base.on?state.base.effect:'glatt',S=surf(eff,M.wm,M.hm),o=mapsFrom(S,eff,state.base.on?state.base.color:'#f0eee8',M.lw,M.lh,M.lay,M.lm);o.micM=M.wm/(S.P.microRep||M.wm/.25);o.wm=M.wm;o.hm=M.hm;return o}
+  function flatMaps(){const M=buildMaps(),eff=state.base.on?state.base.effect:'glatt',S=surf(eff,M.wm,M.hm),o=mapsFrom(S,eff,state.base.on?state.base.color:'#f0eee8',M.lw,M.lh,M.lay,M.lm);o.micM=M.wm/(S.P.microRep||M.wm/.25);o.wm=M.wm;o.hm=M.hm;if(M.lay&&M.lay!==o.alb){M.lay.width=0;M.lay.height=0}return o}
   const finC={};function finMaps(eff,color){const key=eff+color;if(finC[key])return finC[key];const S=surf(eff,2,2),o=mapsFrom(S,eff,color,512,512,null,null);o.micM=2/(S.P.microRep||8);o.wm=2;o.hm=2;return finC[key]=o}
 /* Möbel für den Grundriss / die 3D-Wohnung: dasselbe Modell wie in der Raumansicht, einzeln gebaut und auf den Boden-Mittelpunkt verschoben (Rücken zeigt nach -z) */
   const FG={};
@@ -4705,12 +4711,19 @@ const FLAT=(function(){
   function patVer(w){return patNames(w).map(n=>{const p=PATTERNS[n];return n+':'+(p?(p.mask||!p.lazy?'1':'0')+(p.ver||0):'x')}).join(',')}
   function missingPats(){const ws=[{layers:state.layers,parts:state.parts},...walls];const out=[];ws.forEach(w=>patNames(w).forEach(n=>{const p=PATTERNS[n];if(!p){if(/^eigen\d+$/.test(n)&&!window.wsPresetsReady)out.push(n)}else if(p.lazy&&!p.mask&&!p.failed){ensureLoaded(p);out.push(n)}}));return out}
   function whenPatsReady(cb){const t0=Date.now();const tick=()=>{let m=[];try{m=missingPats()}catch(e){console.warn(e)}if(!m.length||Date.now()-t0>15000)cb();else setTimeout(tick,150)};tick()}
-  function designTextures(G){const want=[];for(let i=0;i<walls.length;i++){const pw=i===curWall?state.pw:(walls[i]&&walls[i].pw);if(pw)want.push([i,pw])}const out=new Map();if(!want.length)return out;
+  let DG=[];/* v231: eigener Speicher für gestaltete 3D-Wände (nicht mehr mit Böden/Oberflächen geteilt) */const dCache=new Map();
+  /* v230 Prüfversion: pro Wand festhalten, ob jede Schablone wirklich als Bild da ist */
+  function patState(n){const p=PATTERNS[n];if(!p)return'fehlt';if(p.failed)return'Ladefehler';if(p.lazy&&!p.mask)return'lädt';if(!p.mask)return'ohne Maske';if(!p.mask.width||!p.mask.height)return'LEER('+p.mask.width+'x'+p.mask.height+')';return'ok'}
+  function diagWall(i,w,gr){try{const ns=patNames(w),st=ns.map(n=>n+'='+patState(n)),bad=st.filter(x=>!/=ok$/.test(x));let sz='';if(gr&&gr.c)sz=' Bild '+gr.c.width+'x'+gr.c.height;DG.push('Wand '+(i+1)+(w&&w.role?' ('+w.role+')':'')+': '+ns.length+' Schablonen'+(bad.length?' – PROBLEM: '+bad.join(', '):' alle ok')+sz+(gr?'':' (aus Zwischenspeicher)'))}catch(e){DG.push('Prüfung Wand '+(i+1)+': '+e.message)}}
+  function showDiag(){try{const D=window.__wsDiag||{};let el=document.getElementById('flatDiag');if(!el){el=document.createElement('div');el.id='flatDiag';el.style.cssText='position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 120px);z-index:30;background:rgba(0,0,0,.78);color:#fff;font:12px/1.35 system-ui,sans-serif;padding:8px 10px;border-radius:10px;white-space:pre-wrap;max-height:45vh;overflow:auto';el.onclick=()=>{el.hidden=true};$('#flatV').appendChild(el)}
+    let mx='?';try{mx=g?g.getParameter(g.MAX_TEXTURE_SIZE):'?'}catch(_){}
+    el.textContent='PRÜFBERICHT (antippen = ausblenden)\nVersion '+APP_VER+' · Vorlagen geladen: '+(window.wsPresetsReady?'ja':'NEIN')+' · Wandgrösse '+W+'x'+H+' · max. Textur '+mx+'\nZeichenflächen: '+(D.mk||0)+' erstellt · jetzt belegt: '+(()=>{let n=0,b=0;(D.refs||[]).forEach(r=>{const x=r.deref();if(x&&x.width&&x.height){n++;b+=x.width*x.height*4}});return n+' Stück, '+Math.round(b/1e6)+' MB'})()+' · verweigert: '+(D.nul||0)+', falsche Grösse: '+(D.bad||0)+'\n'+(DG.length?DG.join('\n'):'Keine gestaltete Wand im Grundriss gefunden');el.hidden=false}catch(e){}}
+  function designTextures(G){DG=[];const want=[];for(let i=0;i<walls.length;i++){const pw=i===curWall?state.pw:(walls[i]&&walls[i].pw);if(pw)want.push([i,pw])}const out=new Map();if(!want.length)return out;
     const cur=captureWall(),H0=hist.slice(),F0=future.slice();let touched=false;
-    const grab=()=>{state.before=false;try{const M=V3.flatMaps();return{c:M.alb,rel:{hgt:M.hgt,mic:M.mic,micA:M.micA,micM:M.micM,relief:M.relief}}}catch(e){console.warn('Wand 3D',e);const ew=state.editWall,eo=state.editOut;state.editWall=false;state.editOut=false;render();state.editWall=ew;state.editOut=eo;const k=Math.min(1,1024/W),c=mk(Math.max(2,Math.round(W*k)),Math.max(2,Math.round(H*k)));c.getContext('2d').drawImage(sh,0,0,W,H,0,0,c.width,c.height);return{c,rel:null}}};
-    try{for(const[i,pw]of want){const w=i===curWall?cur:walls[i];if(!w)continue;const key=pw.r+pw.sd+wallKey(w)+patVer(w);let e=texCache.get('d'+i);if(!e||e.key!==key){if(i!==curWall){loadWall(w);touched=true}else if(touched){loadWall(cur);touched=false}const gr=grab();e={key,c:gr.c,rel:gr.rel,m:0,rep:false};texCache.set('d'+i,e)}out.set(pw.r+'|'+pw.sd+(pw.o?'|o':''),e)}}
+    const grab=()=>{state.before=false;try{const M=V3.flatMaps();return{c:M.alb,rel:{hgt:M.hgt,mic:M.mic,micA:M.micA,micM:M.micM,relief:M.relief}}}catch(e){console.warn('Wand 3D',e);DG.push('Fehler beim Zeichnen: '+(e&&e.message||e));const ew=state.editWall,eo=state.editOut;state.editWall=false;state.editOut=false;render();state.editWall=ew;state.editOut=eo;const k=Math.min(1,1024/W),c=mk(Math.max(2,Math.round(W*k)),Math.max(2,Math.round(H*k)));c.getContext('2d').drawImage(sh,0,0,W,H,0,0,c.width,c.height);return{c,rel:null}}};
+    try{for(const[i,pw]of want){const w=i===curWall?cur:walls[i];if(!w)continue;const key=pw.r+pw.sd+wallKey(w)+patVer(w);let e=dCache.get(i);if(!e||e.key!==key){if(i!==curWall){loadWall(w);touched=true}else if(touched){loadWall(cur);touched=false}const gr=grab();diagWall(i,w,gr);e={key,c:gr.c,rel:gr.rel,m:0,rep:false};dCache.delete(i);dCache.set(i,e);while(dCache.size>12)dCache.delete(dCache.keys().next().value)}else diagWall(i,w,null);out.set(pw.r+'|'+pw.sd+(pw.o?'|o':''),e)}}
     catch(e){console.warn('3D Wand',e)}
-    if(touched){loadWall(cur);hist.length=0;hist.push(...H0);future.length=0;future.push(...F0);try{syncUndo()}catch(_){}}return out}
+    if(touched){loadWall(cur);hist.length=0;hist.push(...H0);future.length=0;future.push(...F0);try{syncUndo()}catch(_){}}try{trimSized()}catch(_){}return out}
   /* ---- Geometrie ---- */
   function build(){return PLAN.in3(build0)}
   function build0(){const G=PLAN.geo(),R=G.rooms(),H=G.h(),B=new Map(),C=[];batches=[];ceil=[];RW=[];disp=null;if(!R.length){info=null;return}
@@ -5039,11 +5052,11 @@ const FLAT=(function(){
   function freeBufs(){if(sm)sm.ok=false;if(furnB){try{g.deleteBuffer(furnB.b1);furnB.b2&&g.deleteBuffer(furnB.b2);furnB.b3&&g.deleteBuffer(furnB.b3)}catch(_){}furnB=null}batches.concat(ceil).forEach(b=>{try{g.deleteBuffer(b.buf)}catch(_){}});if(disp&&disp.buf){try{g.deleteBuffer(disp.buf);g.deleteBuffer(disp.ibuf)}catch(_){}}batches=[];ceil=[];disp=null}
   function open(quiet){dayC=null;try{dayUi()}catch(_){}if(!PLAN.geo().rooms().length){toast(T('Zuerst im Grundriss Räume zeichnen.'),3000);return}
     $('#flatV').hidden=false;document.body.style.overflow='hidden';openF=true;lastF=true;if(!init()){$('#flatHint').textContent=T('Dieses Gerät kann kein WebGL – die 3D-Ansicht geht hier leider nicht.');return}
-    $('#flatBusy').hidden=false;whenPatsReady(()=>setTimeout(()=>{try{freeBufs();build();gcGL();if(!quiet||!cam.dist||cam.dist===10)home();setMode(mode)}catch(e){console.error(e);$('#flatHint').textContent=T('3D-Ansicht konnte nicht starten')+': '+e.message}$('#flatBusy').hidden=true;draw()},30));try{window.wsLiveDirty&&window.wsLiveDirty()}catch(_){}}
+    $('#flatBusy').hidden=false;whenPatsReady(()=>setTimeout(()=>{try{freeBufs();build();gcGL();if(!quiet||!cam.dist||cam.dist===10)home();setMode(mode)}catch(e){console.error(e);$('#flatHint').textContent=T('3D-Ansicht konnte nicht starten')+': '+e.message}$('#flatBusy').hidden=true;draw();showDiag()},30));try{window.wsLiveDirty&&window.wsLiveDirty()}catch(_){}}
   function refresh(){if(!openF||!g)return;try{freeBufs();build();gcGL();roomsUi()}catch(e){console.error(e)}draw()}
   /* beim Schliessen Grafikspeicher freigeben (wird beim Öffnen neu aufgebaut) */
   function freeGL(){RW=[];disp=null;if(!g)return;try{freeBufs();glT.forEach(t=>{try{g.deleteTexture(t)}catch(_){}});glT.clear();if(sm){try{g.deleteFramebuffer(sm.fb);g.deleteTexture(sm.tex);g.deleteRenderbuffer(sm.rb)}catch(_){}sm=null}}catch(_){}}
-  function close(){if(xrS){try{xrS.end()}catch(_){}}$('#flatV').hidden=true;openF=false;document.body.style.overflow='';try{freeGL();texCache.clear()}catch(_){}try{window.wsLiveDirty&&window.wsLiveDirty()}catch(_){}}
+  function close(){if(xrS){try{xrS.end()}catch(_){}}$('#flatV').hidden=true;openF=false;document.body.style.overflow='';try{freeGL();texCache.clear();dCache.clear()}catch(_){}try{window.wsLiveDirty&&window.wsLiveDirty()}catch(_){}}
   function wire(){const c=$('#flatCv');c.addEventListener('pointerdown',down);c.addEventListener('pointermove',move);['pointerup','pointercancel'].forEach(t=>c.addEventListener(t,up));
     c.addEventListener('wheel',e=>{e.preventDefault();if(mode==='top'){cam.dist=Math.max(2,Math.min(80,cam.dist*Math.exp(e.deltaY*.0012)))}else{const m=tryMove(cam.px,cam.pz,cam.px+Math.sin(cam.wy)*e.deltaY*.004,cam.pz+Math.cos(cam.wy)*e.deltaY*.004);cam.px=m[0];cam.pz=m[1]}draw()},{passive:false});
     window.addEventListener('resize',()=>{if(openF)draw()});
