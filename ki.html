@@ -28,7 +28,7 @@ details summary{font-size:12.5px;color:var(--muted);cursor:pointer}
 </style>
 </head>
 <body>
-<header><h1>WANDSTUDIO · KI</h1><button id="cancel">Abbrechen</button></header>
+<header><h1>WALLSTUDIO · KI</h1><button id="cancel">Abbrechen</button></header>
 <div class="card">
   <div class="row"><button id="mAdd" aria-pressed="true">＋ Wand</button><button id="mSub" aria-pressed="false">− Nicht Wand</button><button id="undo">Letzten Punkt weg</button></div>
   <div class="bar"><i id="prog"></i></div>
@@ -42,6 +42,11 @@ details summary{font-size:12.5px;color:var(--muted);cursor:pointer}
 <details class="card"><summary>Protokoll</summary><pre id="log"></pre></details>
 
 <script type="module">
+/* v245: Texte in der Sprache der App (gleiche Regel wie dort: gewählte Sprache, sonst Sprache des Geräts, sonst Deutsch) */
+const LG=(()=>{let l='';try{l=localStorage.getItem('ws-lang')||''}catch(e){}if(!/^(de|en|it|hu)$/.test(l)){l=(navigator.language||'de').slice(0,2).toLowerCase();if(!/^(en|it|hu)$/.test(l))l='de'}return l})();
+const TR={"Bader Wallstudio KI": ["Bader Wallstudio AI", "Bader Wallstudio IA", "Bader Wallstudio MI"], "WALLSTUDIO · KI": ["WALLSTUDIO · AI", "WALLSTUDIO · IA", "WALLSTUDIO · MI"], "Abbrechen": ["Cancel", "Annulla", "Mégse"], "＋ Wand": ["＋ Wall", "＋ Parete", "＋ Fal"], "− Nicht Wand": ["− Not wall", "− Non parete", "− Nem fal"], "Letzten Punkt weg": ["Remove last point", "Togli ultimo punto", "Utolsó pont törlése"], "Wird vorbereitet …": ["Preparing …", "Preparazione …", "Előkészítés …"], "Die KI ist beim letzten Versuch abgestürzt.": ["The AI crashed on the last attempt.", "L'IA si è bloccata all'ultimo tentativo.", "Az MI a legutóbbi próbálkozáskor összeomlott."], "Das iPhone hatte zu wenig freien Arbeitsspeicher.": ["The iPhone did not have enough free memory.", "L'iPhone non aveva abbastanza memoria libera.", "Az iPhone-on nem volt elég szabad memória."], "Tipp: Andere Apps und Safari-Tabs schliessen. Die App direkt in": ["Tip: close other apps and Safari tabs. Open the app directly in", "Consiglio: chiudi le altre app e le schede di Safari. Apri l'app direttamente in", "Tipp: zárd be a többi alkalmazást és a Safari-lapokat. Az alkalmazást közvetlenül a"], "oder über das Symbol auf dem Home-Bildschirm öffnen – nicht aus WhatsApp, Mail oder einer anderen App heraus (dort ist weniger Speicher frei).": ["or via the icon on the home screen – not from within WhatsApp, Mail or another app (less memory is available there).", "oppure dall'icona nella schermata Home – non da WhatsApp, Mail o un'altra app (lì c'è meno memoria libera).", "böngészőben vagy a kezdőképernyőn lévő ikonnal nyisd meg – ne a WhatsAppból, a Mailből vagy más alkalmazásból (ott kevesebb a szabad memória)."], "Nochmals versuchen": ["Try again", "Riprova", "Újra"], "Zurück zur App": ["Back to the app", "Torna all'app", "Vissza az alkalmazáshoz"], "✓ Übernehmen und zurück zur App": ["✓ Apply and return to the app", "✓ Applica e torna all'app", "✓ Átvétel és vissza az alkalmazáshoz"], "Protokoll": ["Log", "Registro", "Napló"], "Zurück zur App …": ["Back to the app …", "Ritorno all'app …", "Vissza az alkalmazáshoz …"], "Letzter Versuch abgestürzt.": ["Last attempt crashed.", "Ultimo tentativo bloccato.", "A legutóbbi próbálkozás összeomlott."], "Kein Foto gefunden. Bitte in der App ein Foto laden und den KI-Knopf nochmals drücken.": ["No photo found. Please load a photo in the app and press the AI button again.", "Nessuna foto trovata. Carica una foto nell'app e premi di nuovo il pulsante IA.", "Nem található fotó. Tölts be egy fotót az alkalmazásban, és nyomd meg újra az MI gombot."], "KI wird geladen …": ["Loading AI …", "Caricamento IA …", "MI betöltése …"], "Grafikchip": ["graphics chip", "chip grafico", "grafikus chip"], "Prozessor": ["processor", "processore", "processzor"], "KI: MediaPipe · {d} · geladen in {s} s": ["AI: MediaPipe · {d} · loaded in {s} s", "IA: MediaPipe · {d} · caricata in {s} s", "MI: MediaPipe · {d} · betöltve {s} mp alatt"], "Auf die Wand tippen. Möbel, Fenster oder Decke mit drin? «− Nicht Wand» wählen und dort tippen.": ["Tap the wall. Furniture, windows or ceiling included? Choose “− Not wall” and tap there.", "Tocca la parete. Mobili, finestre o soffitto inclusi? Scegli «− Non parete» e tocca lì.", "Koppints a falra. Bútor, ablak vagy mennyezet is belekerült? Válaszd a „− Nem fal” gombot, és koppints oda."], "Die KI konnte nicht geladen werden:": ["The AI could not be loaded:", "Impossibile caricare l'IA:", "Az MI nem tölthető be:"], "Internet prüfen oder «Abbrechen».": ["Check the internet connection or tap “Cancel”.", "Controlla internet oppure tocca «Annulla».", "Ellenőrizd az internetet, vagy koppints a „Mégse” gombra."], "Wand markiert. Weitere Punkte setzen oder «Übernehmen».": ["Wall marked. Add more points or tap “Apply”.", "Parete selezionata. Aggiungi altri punti oppure tocca «Applica».", "Fal megjelölve. Tegyél további pontokat, vagy koppints az „Átvétel” gombra."], "Nichts markiert – an anderer Stelle tippen.": ["Nothing marked – tap somewhere else.", "Nessuna selezione – tocca in un altro punto.", "Semmi sincs megjelölve – koppints máshová."], "Fehler bei der Maske:": ["Error creating the mask:", "Errore nella maschera:", "Hiba a maszknál:"], "Keine Wand erkannt – bitte nochmals tippen.": ["No wall detected – please tap again.", "Nessuna parete riconosciuta – tocca di nuovo.", "Nem ismerhető fel fal – koppints újra."], "Speichern nicht möglich:": ["Cannot save:", "Impossibile salvare:", "A mentés nem lehetséges:"]};
+const T=s=>{if(LG==='de')return s;const e=TR[s];return e?e[{en:0,it:1,hu:2}[LG]]:s};
+try{document.documentElement.lang=LG;if(LG!=='de'){document.title=T(document.title);const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const p=n.parentElement;if(!p||p.closest('script,style,pre'))continue;const k=n.data.replace(/\s+/g,' ').trim();if(k&&TR[k])n.data=n.data.match(/^\s*/)[0]+T(k)+n.data.match(/\s*$/)[0]}}}catch(e){}
 const $=s=>document.querySelector(s);
 const L=[];const log=t=>{L.push(new Date().toLocaleTimeString('de-CH')+'  '+t);$('#log').textContent=L.join('\n')};
 const st=t=>{$('#status').textContent=t;log(t)};
@@ -49,7 +54,7 @@ const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',MPM='htt
 const cv=$('#cv'),ov=$('#ov'),ctx=cv.getContext('2d'),octx=ov.getContext('2d');
 let seg=null,pts=[],mode=1,busy=true,mask=null,PW=0,PH=0;
 let leaving=false;
-const back=async()=>{if(leaving)return;leaving=true;runSet(null);try{$('#status').textContent='Zurück zur App …'}catch(e){}
+const back=async()=>{if(leaving)return;leaving=true;runSet(null);try{$('#status').textContent=T('Zurück zur App …')}catch(e){}
   try{mask=null;if(seg&&seg.close)seg.close()}catch(e){}seg=null;
   try{cv.width=cv.height=1;ov.width=ov.height=1}catch(e){}
   setTimeout(()=>location.replace('./index.html?ki='+Date.now()),250)};
@@ -62,26 +67,26 @@ function idbGet(id){return new Promise((res,rej)=>{const r=indexedDB.open('wands
 
 const RUN='ws-ki-run';let prevDev='',usedDev='',usedNm='';const runSet=v=>{try{v?localStorage.setItem(RUN,JSON.stringify(v)):localStorage.removeItem(RUN)}catch(e){}};
 async function boot(){let r=null;try{r=JSON.parse(localStorage.getItem(RUN)||'null')}catch(e){}
-  if(r&&Date.now()-r.t<5*60e3){log('Letzter Versuch nicht beendet (Schritt: '+r.stage+')');$('#crash').hidden=false;st('Letzter Versuch abgestürzt.');busy=false;
+  if(r&&Date.now()-r.t<5*60e3){log('Letzter Versuch nicht beendet (Schritt: '+r.stage+')');$('#crash').hidden=false;st(T('Letzter Versuch abgestürzt.'));busy=false;
     prevDev=r.dev||'';$('#retry').onclick=()=>{$('#crash').hidden=true;runSet(null);init()};$('#crBack').onclick=()=>{runSet(null);try{localStorage.removeItem('ws-ki-result')}catch(e){}back()};return}
   init()}
 async function init(){
   let p=null;try{p=await idbGet('__ki')}catch(e){log(String(e))}
   const w=p&&p.walls&&p.walls[p.cur||0];
-  if(!w||!w.img){st('Kein Foto gefunden. Bitte in der App ein Foto laden und den KI-Knopf nochmals drücken.');busy=false;return}
+  if(!w||!w.img){st(T('Kein Foto gefunden. Bitte in der App ein Foto laden und den KI-Knopf nochmals drücken.'));busy=false;return}
   PW=w.PW;PH=w.PH;const src=w.img;p=null;
   let im=new Image();await new Promise(r=>{im.onload=r;im.onerror=r;im.src=src});
   const k=Math.min(1,1024/Math.max(PW,PH));cv.width=ov.width=Math.round(PW*k);cv.height=ov.height=Math.round(PH*k);ctx.drawImage(im,0,0,cv.width,cv.height);im.src='';im=null;
   try{const t0=Date.now();
-    st('KI wird geladen …');runSet({t:Date.now(),stage:'Laden',dev:''});$('#prog').style.width='15%';
+    st(T('KI wird geladen …'));runSet({t:Date.now(),stage:'Laden',dev:''});$('#prog').style.width='15%';
     const V=await import(MP+'/vision_bundle.mjs');$('#prog').style.width='45%';
     const fs=await V.FilesetResolver.forVisionTasks(MP+'/wasm');$('#prog').style.width='70%';
     let tries=[['GPU','Grafikchip'],['CPU','Prozessor']];if(prevDev){tries=tries.filter(t=>t[0]!==prevDev);log('Nach Absturz ohne '+prevDev)}
     for(const [d,nm] of tries){try{runSet({t:Date.now(),stage:'Laden',dev:d});seg=await V.InteractiveSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:MPM,delegate:d},outputCategoryMask:true,outputConfidenceMasks:false});usedDev=d;usedNm=nm;log('Modell: MediaPipe ('+nm+')');break}catch(e){log('Nicht möglich ('+nm+'): '+(e&&e.message||e))}}
     if(!seg)throw new Error('Modell nicht geladen');runSet(null);$('#prog').style.width='100%';
-    $('#mode').textContent='KI: MediaPipe · '+usedNm+' · geladen in '+((Date.now()-t0)/1000).toFixed(1)+' s';
-    st('Auf die Wand tippen. Möbel, Fenster oder Decke mit drin? «− Nicht Wand» wählen und dort tippen.');
-  }catch(e){console.error(e);runSet(null);st('Die KI konnte nicht geladen werden: '+(e&&e.message||e)+'\nInternet prüfen oder «Abbrechen».')}
+    $('#mode').textContent=T('KI: MediaPipe · {d} · geladen in {s} s').replace('{d}',T(usedNm)).replace('{s}',((Date.now()-t0)/1000).toFixed(1));
+    st(T('Auf die Wand tippen. Möbel, Fenster oder Decke mit drin? «− Nicht Wand» wählen und dort tippen.'));
+  }catch(e){console.error(e);runSet(null);st(T('Die KI konnte nicht geladen werden:')+' '+(e&&e.message||e)+'\n'+T('Internet prüfen oder «Abbrechen».'))}
   busy=false}
 
 function segOne(x,y){return new Promise((res,rej)=>{try{seg.segment(cv,{keypoint:{x,y}},r=>{try{const m=r.categoryMask,w=m.width,h=m.height,d=m.getAsUint8Array();
@@ -91,8 +96,8 @@ async function decode(){mask=null;draw();if(!pts.length||!seg)return;busy=true;
     for(const p of pts){const m=await segOne(p.x,p.y);if(!acc)acc={w:m.w,h:m.h,d:new Uint8Array(m.w*m.h)};
       if(p.l){for(let i=0;i<acc.d.length;i++)acc.d[i]|=m.d[i]}else{for(let i=0;i<acc.d.length;i++)if(m.d[i])acc.d[i]=0}}
     runSet(null);let n=0;for(let i=0;i<acc.d.length;i++)n+=acc.d[i];mask=n?acc:null;log('Maske: '+Math.round(performance.now()-t0)+' ms, '+Math.round(n/acc.d.length*100)+' % des Bildes');
-    st(mask?'Wand markiert. Weitere Punkte setzen oder «Übernehmen».':'Nichts markiert – an anderer Stelle tippen.')}
-  catch(e){console.error(e);runSet(null);st('Fehler bei der Maske: '+(e&&e.message||e))}
+    st(T(mask?'Wand markiert. Weitere Punkte setzen oder «Übernehmen».':'Nichts markiert – an anderer Stelle tippen.'))}
+  catch(e){console.error(e);runSet(null);st(T('Fehler bei der Maske:')+' '+(e&&e.message||e))}
   busy=false;draw()}
 function draw(){octx.clearRect(0,0,ov.width,ov.height);
   if(mask){const {w,h,d}=mask,id=octx.createImageData(w,h);for(let i=0;i<w*h;i++)if(d[i]){const j=i*4;id.data[j]=197;id.data[j+1]=167;id.data[j+2]=122;id.data[j+3]=130}
@@ -126,8 +131,8 @@ function toPolys(){const {w:MW,h:MH,d}=mask,sc=Math.min(1,420/Math.max(MW,MH)),w
   let tl=outline[0],tr=outline[0],br=outline[0],bl=outline[0];outline.forEach(q=>{if(q[0]+q[1]<tl[0]+tl[1])tl=q;if(q[0]-q[1]>tr[0]-tr[1])tr=q;if(q[0]+q[1]>br[0]+br[1])br=q;if(q[1]-q[0]>bl[1]-bl[0])bl=q});
   return{outline,holes,poly:[tl,tr,br,bl]}}
 
-$('#apply').onclick=()=>{if(!mask)return;const r=toPolys();if(!r){st('Keine Wand erkannt – bitte nochmals tippen.');return}
-  try{localStorage.setItem('ws-ki-result',JSON.stringify(r))}catch(e){st('Speichern nicht möglich: '+e.message);return}back()};
+$('#apply').onclick=()=>{if(!mask)return;const r=toPolys();if(!r){st(T('Keine Wand erkannt – bitte nochmals tippen.'));return}
+  try{localStorage.setItem('ws-ki-result',JSON.stringify(r))}catch(e){st(T('Speichern nicht möglich:')+' '+e.message);return}back()};
 $('#wrap').addEventListener('pointerup',e=>{if(busy||!seg)return;const b=cv.getBoundingClientRect();pts.push({x:(e.clientX-b.left)/b.width,y:(e.clientY-b.top)/b.height,l:mode});decode()});
 $('#mAdd').onclick=()=>{mode=1;draw()};$('#mSub').onclick=()=>{mode=0;draw()};$('#undo').onclick=()=>{pts.pop();decode()};
 boot();
