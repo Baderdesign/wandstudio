@@ -50,6 +50,7 @@ try{document.documentElement.lang=LG;if(LG!=='de'){document.title=T(document.tit
 const $=s=>document.querySelector(s);
 const L=[];const log=t=>{L.push(new Date().toLocaleTimeString('de-CH')+'  '+t);$('#log').textContent=L.join('\n')};
 const st=t=>{$('#status').textContent=t;log(t)};
+log('KI-Seite: Fassung 252');/* bei jeder Änderung dieser Seite nachführen – so sieht man im Protokoll, welche Fassung das Gerät geladen hat */
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',MPM='https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite';
 const cv=$('#cv'),ov=$('#ov'),ctx=cv.getContext('2d'),octx=ov.getContext('2d');
 let seg=null,pts=[],mode=1,busy=true,mask=null,PW=0,PH=0;
@@ -121,13 +122,47 @@ function label(g,w,h,val){const lab=new Int32Array(w*h).fill(-1),sizes=[],touch=
     while(qh<qt){const j=q[qh++],x=j%w,y=(j/w)|0;n++;if(x===0||y===0||x===w-1||y===h-1)tb=true;
       for(const [ax,ay] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+ax,Y=y+ay;if(X<0||Y<0||X>=w||Y>=h)continue;const k=Y*w+X;if(g[k]===val&&lab[k]<0){lab[k]=id;q[qt++]=k}}}
     sizes.push(n);touch.push(tb);id++}return{lab,sizes,touch}}
+/* v252: Zerfällt die Wand in mehrere Stücke (davor hängt z. B. ein Schlauch, ein Kabel oder eine Lampe), kommen alle
+   grösseren Stücke zusammen zurück, und was sie trennt, wird zur Aussparung. Bis 251 zählte nur das grösste Stück.
+   Besteht die Wand aus einem Stück, bleibt das Ergebnis genau wie bisher. */
+function oeffnen(g,w,h,r){const e=new Uint8Array(w*h),o=new Uint8Array(w*h),K=[];for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(dx*dx+dy*dy<=r*r)K.push([dx,dy]);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!g[y*w+x])continue;let ok=1;for(const [dx,dy] of K){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h||!g[Y*w+X]){ok=0;break}}e[y*w+x]=ok}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!e[y*w+x])continue;for(const [dx,dy] of K)o[(y+dy)*w+x+dx]=1}
+  return o}
+/* Vieleck auf dem Raster füllen (f = v für alle Punkte darin) – zum Nachmessen, was ein Ergebnis füllen würde */
+function fuellen(P,w,h,f,v){for(let y=0;y<h;y++){const X=[];for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y))X.push(xi+(y-yi)*(xj-xi)/(yj-yi))}
+    X.sort((p,q)=>p-q);for(let k=0;k+1<X.length;k+=2)for(let x=Math.max(0,Math.ceil(X[k]));x<=Math.min(w-1,Math.floor(X[k+1]));x++)f[y*w+x]=v}}
+/* Brücke = was in einer Zeile oder Spalte zwischen zwei verschiedenen Stücken liegt. Einbuchtungen an einem einzelnen
+   Stück und der Raum um die Wand herum gehören nicht dazu. */
+function verbinden(A,teil,w,h){const U=new Uint8Array(w*h),br=new Uint8Array(w*h),st=i=>{const t=A.lab[i];return t>=0&&teil[t]?t:-1};let n=0;
+  const lauf=(N,M,idx)=>{for(let a=0;a<N;a++){let lt=-1,lp=-1;for(let b=0;b<M;b++){const t=st(idx(a,b));if(t<0)continue;if(lt>=0&&t!==lt)for(let c=lp+1;c<b;c++){const k=idx(a,c);if(!br[k]){br[k]=1;n++}}lt=t;lp=b}}};
+  lauf(h,w,(y,x)=>y*w+x);lauf(w,h,(x,y)=>y*w+x);if(!n)return null;
+  for(let i=0;i<w*h;i++)U[i]=br[i]||st(i)>=0?1:0;
+  const C=label(U,w,h,1);let id=0;C.sizes.forEach((m,i)=>{if(m>C.sizes[id])id=i});
+  /* Aussparung wird nur, was mindestens 5 Rasterpunkte breit ist (gut 1 % der langen Bildseite); feine Kabel werden überstrichen */
+  const o=oeffnen(br,w,h,2),O=label(o,w,h,1),aus=[],da=O.sizes.map(()=>false);
+  for(let i=0;i<w*h;i++)if(O.lab[i]>=0&&C.lab[i]===id)da[O.lab[i]]=true;
+  O.sizes.forEach((m,i)=>{if(da[i]&&m>w*h*.002)aus.push(i)});
+  return{lab:C.lab,id,ausLab:O.lab,aus}}
 function toPolys(){const {w:MW,h:MH,d}=mask,sc=Math.min(1,420/Math.max(MW,MH)),w=Math.max(8,Math.round(MW*sc)),h=Math.max(8,Math.round(MH*sc)),g=new Uint8Array(w*h);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)g[y*w+x]=d[Math.min(MH-1,Math.round((y+.5)/h*MH-.5))*MW+Math.min(MW-1,Math.round((x+.5)/w*MW-.5))];
   const A=label(g,w,h,1);if(!A.sizes.length)return null;let big=0;A.sizes.forEach((n,i)=>{if(n>A.sizes[big])big=i});
-  const only=new Uint8Array(w*h);for(let i=0;i<w*h;i++)only[i]=A.lab[i]===big?1:0;
   const fx=PW/w,fy=PH/h,eps=Math.max(1.2,Math.hypot(w,h)*.006),toP=q=>[Math.max(0,Math.min(PW,(q[0]+.5)*fx)),Math.max(0,Math.min(PH,(q[1]+.5)*fy))];
-  const outline=simplify(trace(w,h,A.lab,big),eps).map(toP);if(outline.length<3)return null;
-  const B=label(only,w,h,0),holes=[];B.sizes.forEach((n,i)=>{if(!B.touch[i]&&n>w*h*.002){const c=simplify(trace(w,h,B.lab,i),eps).map(toP);if(c.length>=3)holes.push(c)}});
+  /* Umriss und Aussparungen eines Gebiets, noch auf dem Raster. V: Ergebnis von verbinden() mit den Aussparungen der Brücken */
+  const bau=(lab,id,V)=>{const outline=simplify(trace(w,h,lab,id),eps);if(outline.length<3)return null;
+    const only=new Uint8Array(w*h);for(let i=0;i<w*h;i++)only[i]=lab[i]===id?1:0;
+    const B=label(only,w,h,0),holes=[];B.sizes.forEach((n,i)=>{if(!B.touch[i]&&n>w*h*.002){const c=simplify(trace(w,h,B.lab,i),eps);if(c.length>=3)holes.push(c)}});
+    if(V)V.aus.forEach(i=>{const c=simplify(trace(w,h,V.ausLab,i),eps);if(c.length>=3)holes.push(c)});
+    return{outline,holes}};
+  let R=bau(A.lab,big,null);if(!R)return null;
+  /* Stücke, die zählen: das grösste und jedes ab 5 % davon (mindestens 0,2 % des Bildes) – Krümel der Maske bleiben weg */
+  const min=Math.max(A.sizes[big]*.05,w*h*.002),teil=A.sizes.map((n,i)=>i===big||n>=min);
+  if(teil.filter(Boolean).length>1){const V=verbinden(A,teil,w,h),N=V&&bau(V.lab,V.id,V);
+    /* Sicherung: Das verbundene Ergebnis gilt nur, wenn es nicht weniger Wand füllt als das grösste Stück allein
+       (eine Aussparung kann keine Insel aussparen – liegt ein Stück ganz im Trennenden, würde es sonst mit ausgeschnitten) */
+    if(N){const zaehl=Q=>{const f=new Uint8Array(w*h);fuellen(Q.outline,w,h,f,1);Q.holes.forEach(c=>fuellen(c,w,h,f,0));let n=0;for(let i=0;i<w*h;i++){const t=A.lab[i];if(f[i]&&t>=0&&teil[t])n++}return n};
+      if(zaehl(N)>=zaehl(R)*.98)R=N}}
+  const outline=R.outline.map(toP),holes=R.holes.map(c=>c.map(toP));
   let tl=outline[0],tr=outline[0],br=outline[0],bl=outline[0];outline.forEach(q=>{if(q[0]+q[1]<tl[0]+tl[1])tl=q;if(q[0]-q[1]>tr[0]-tr[1])tr=q;if(q[0]+q[1]>br[0]+br[1])br=q;if(q[1]-q[0]>bl[1]-bl[0])bl=q});
   return{outline,holes,poly:[tl,tr,br,bl]}}
 
