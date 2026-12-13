@@ -123,6 +123,16 @@ footer .row{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-betw
 @media (max-width:860px){.hero-grid,.split,.contact,.gain{grid-template-columns:1fr;gap:28px}.feat{grid-template-columns:1fr}.steps{grid-template-columns:1fr 1fr}.split .txt{order:-1}}
 @media (max-width:640px){.pair2{grid-template-columns:1fr}}
 @media (max-width:480px){.steps{grid-template-columns:1fr}.pair{grid-template-columns:1fr 1fr}section{padding-block:48px}}
+.preise{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.preise .card{display:flex;flex-direction:column;gap:6px}
+.preise .card.top{border:2px solid var(--gold)}
+.preise .n{font-size:15px;font-weight:600;color:var(--soft)}
+.preise .p{font-size:38px;font-weight:800;line-height:1.1;color:var(--ink)}
+.preise .p small{font-size:15px;font-weight:500;color:var(--soft)}
+.inkl{list-style:none;margin:22px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}
+.inkl li:before{content:"✓";color:var(--goldd);font-weight:800;margin-right:8px}
+.pfuss{margin:18px 0 0;font-size:14px;color:var(--soft)}
+@media (max-width:640px){.preise,.inkl{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -270,6 +280,29 @@ footer .row{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-betw
     <details><summary>In welchen Sprachen gibt es die App?</summary><p>Deutsch, Englisch, Italienisch und Ungarisch.</p></details>
     <details><summary>Kann ich die App zuerst testen?</summary><p>Ja. Maler- und Gipserbetriebe erhalten auf Anfrage einen unverbindlichen Testzugang. Einfach unten das Formular ausfüllen.</p></details>
     <details><summary>Wie bekomme ich Zugang?</summary><p>Der Zugang wird persönlich vergeben. Jeder Zugang gilt für eine Person auf einem Computer und einem Handy oder Tablet.</p></details>
+  </div>
+</section>
+
+<section id="preise" style="padding-top:0">
+  <div class="wrap">
+    <p class="kicker">Preise</p>
+    <h2>Eine Jahreslizenz, alles inklusive</h2>
+    <p class="intro">Ein Preis pro Jahr und Nutzer. Alle Techniken, Updates und neuen Funktionen sind dabei.</p>
+    <div class="preise">
+      <div class="card top"><span class="n">1. Nutzer</span><span class="p">CHF 500 <small>/ Jahr</small></span><p>Für Einzelunternehmer und den ersten Zugang im Betrieb.</p></div>
+      <div class="card"><span class="n">2. bis 5. Nutzer</span><span class="p">CHF 400 <small>/ Jahr</small></span><p>Pro weiteren Zugang im gleichen Betrieb.</p></div>
+      <div class="card"><span class="n">Ab dem 6. Nutzer</span><span class="p">CHF 375 <small>/ Jahr</small></span><p>Pro Zugang, für grössere Betriebe.</p></div>
+    </div>
+    <ul class="inkl">
+      <li>Alle Techniken, Schablonen, Böden und Möbel</li>
+      <li>Grundriss, 3D-Rundgang und VR</li>
+      <li>Kunden-PDF und Live beim Kunden</li>
+      <li>Vier Sprachen: DE, EN, IT, HU</li>
+      <li>Updates inklusive</li>
+      <li>Jährlich kündbar</li>
+    </ul>
+    <p style="margin:24px 0 0"><a class="btn gold" href="#zugang">Testzugang anfragen</a></p>
+    <p class="pfuss">Preise in CHF.</p>
   </div>
 </section>
 
