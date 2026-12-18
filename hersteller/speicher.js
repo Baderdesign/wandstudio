@@ -10,6 +10,8 @@ async function pruefe(r) {
 
 export const liste = async () => (await pruefe(await A().rpc('ws_hersteller_liste', { p_token: token() }))).items;
 
+const anzahl = x => (Array.isArray(x) ? x.length : +x || 0); // Liste (Detail) oder Zahl (Übersicht)
+
 export const speichern = async h =>
   pruefe(
     await A().rpc('ws_hersteller_speichern', {
@@ -18,8 +20,8 @@ export const speichern = async h =>
       p_name: h.name,
       p_beispiel: h.beispiel,
       p_sichtbar: !!h.sichtbar,
-      p_texturen: (h.texturen || []).length,
-      p_farbtoene: (h.farbtoene || []).length
+      p_texturen: anzahl(h.texturen),
+      p_farbtoene: anzahl(h.farbtoene)
     })
   );
 
@@ -38,6 +40,8 @@ async function inhalte(daten) {
 export const ablegen = (pfad, inhalt) => inhalte({ aktion: 'speichern', pfad, inhalt });
 export const links = async pfade => (await inhalte({ aktion: 'links', pfade })).links;
 export const loeschen = pfade => inhalte({ aktion: 'loeschen', pfade });
+export const allesLoeschen = id => inhalte({ aktion: 'alles_loeschen', id });
+export const herLoeschen = async id => pruefe(await A().rpc('ws_hersteller_loeschen', { p_token: token(), p_id: id }));
 
 /* katalog.json eines Herstellers (fehlt er noch: leer) */
 export async function katalogLaden(id) {

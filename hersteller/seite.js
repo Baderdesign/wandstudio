@@ -6,9 +6,10 @@ import { listeHtml } from './liste-ansicht.js';
 import { detailHtml } from './detail-ansicht.js';
 import * as SP from './speicher.js';
 import * as DT from './detail.js';
+import * as VW from './verwalten.js';
 
 const A = window.WSADMIN;
-const S = { liste: [], neu: {}, musterText: '', fehler: '', offen: null };
+const S = { liste: [], neu: {}, musterText: '', fehler: '', offen: null, aktion: null };
 const $h = s => document.querySelector(s);
 
 /* Name → Kennung für Pfade: «Müller & Co» → mueller-co */
@@ -35,6 +36,7 @@ async function eingebaut() {
 
 async function start() {
   S.offen = null;
+  S.aktion = null;
   try {
     S.liste = [...(await eingebaut()), ...(await SP.liste())];
     S.fehler = '';
@@ -83,7 +85,22 @@ document.addEventListener('change', e => {
   if (e.target.id === 'herFarben' && e.target.files[0]) tun(() => DT.farben(e.target.files[0]), 'Farbtöne gespeichert');
 });
 
+/* Umbenennen und Löschen in der Liste (verwalten.js) */
+function verwalten(a, id) {
+  const h = S.liste.find(x => x.id === id);
+  if (!h) return;
+  if (a === 'umbenennen' || a === 'loeschen') S.aktion = { id, art: a };
+  else if (a === 'abbrechen') S.aktion = null;
+  else if (a === 'umbenennen-ok') tun(async () => (await VW.umbenennen(h, $h('#herNeuName').value), await start()), 'Umbenannt');
+  else if (a === 'loeschen-ok') {
+    S.aktion.busy = true;
+    tun(async () => (await VW.loeschen(h).finally(() => (S.aktion.busy = false)), await start()), 'Gelöscht');
+  }
+  zeichnen();
+}
+
 document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'herNeuName') verwalten('umbenennen-ok', S.aktion && S.aktion.id);
   if (e.key === 'Enter' && e.target.dataset.hernr) tun(() => DT.nummerSetzen(+e.target.dataset.hernr, e.target.value), 'Gespeichert');
 });
 
@@ -107,6 +124,7 @@ document.addEventListener('click', e => {
   else if (a === 'oeffnen') tun(() => oeffnen(S.liste.find(h => h.id === t.dataset.id)));
   else if (a === 'zurueck') start();
   else if (a === 'abgleich') A.go('katalog');
+  else if (/^(umbenennen|loeschen|abbrechen)/.test(a)) verwalten(a, t.dataset.id);
   else if (a === 'weg' && window.confirm('Textur aus der Liste entfernen? Kunden sehen sie danach nicht mehr.'))
     tun(() => DT.entfernen(i), 'Entfernt');
   else if (a === 'offenweg') (DT.D.offen.splice(i, 1), zeichnen());

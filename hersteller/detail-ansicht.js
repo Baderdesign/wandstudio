@@ -1,5 +1,5 @@
 /* Hersteller: HTML eines Herstellers in drei Schritten (Texturen, Farbtöne, Prüfen und freigeben). */
-import { esc } from './liste-ansicht.js';
+import { anz, esc } from './liste-ansicht.js';
 
 const css = document.createElement('style');
 css.textContent =
@@ -64,9 +64,9 @@ export function detailHtml(D) {
     '» (' + esc(D.mu.text) + ')</p></div>' +
     texturen(D) + farben(D) +
     '<div class="card hstep"><h2><span class="hnum">3</span>Prüfen und freigeben</h2><ul class="hcheck">' +
-    '<li>' + (t ? '✓ ' + t + ' Texturen mit Nummer' : '– noch keine Texturen') + '</li>' +
+    '<li>' + (t ? '✓ ' + anz(t, 'Textur', 'Texturen') + ' mit Nummer' : '– noch keine Texturen') + '</li>' +
     (w ? '<li class="hwarn">⚠ ' + bilder(w) + ' ohne Nummer</li>' : '') +
-    '<li>' + (f ? '✓ ' + f + ' Farbtöne' : '– noch keine Farbtöne') + '</li></ul>' +
+    '<li>' + (f ? '✓ ' + anz(f, 'Farbton', 'Farbtöne') : '– noch keine Farbtöne') + '</li></ul>' +
     '<p>Status: <b>' + (D.h.sichtbar ? 'Für Kunden sichtbar' : 'Entwurf – nur Admin') + '</b></p><div class="quick">' +
     (D.h.sichtbar
       ? '<button class="btn" data-her="sichtbar" data-an="0">Wieder auf Entwurf</button>'
