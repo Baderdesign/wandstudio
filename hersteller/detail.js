@@ -27,7 +27,8 @@ async function hochladen(t) {
   const e = endung(t.gross);
   await SP.ablegen(pfad('texturen/' + t.key + '.' + e), t.gross);
   await SP.ablegen(pfad('klein/' + t.key + '.' + endung(t.klein)), t.klein);
-  const neu = { nr: t.nr, key: t.key, name: t.name, datei: 'texturen/' + t.key + '.' + e, klein: 'klein/' + t.key + '.' + endung(t.klein) };
+  const kb = Math.round((t.gross.length * 0.75) / 1024); // Grösse für «offline speichern (… MB)» in der App
+  const neu = { nr: t.nr, key: t.key, name: t.name, kb, datei: 'texturen/' + t.key + '.' + e, klein: 'klein/' + t.key + '.' + endung(t.klein) };
   D.k.texturen = D.k.texturen.filter(x => x.key !== t.key).concat(neu);
   D.thumbs[t.key] = t.klein;
 }
@@ -54,7 +55,14 @@ export async function nummerSetzen(i, wert) {
   await sichern();
 }
 
+/* Zuerst die Bilder im Bucket löschen, dann aus der Liste (klappt das Löschen nicht, bleibt alles wie es war) */
 export async function entfernen(i) {
+  const t = D.k.texturen[i];
+  try {
+    await SP.loeschen([pfad(t.datei), pfad(t.klein)]);
+  } catch (e) {
+    throw new Error('Bild im Speicher nicht gelöscht (' + (e.message || e) + '). Function «inhalte» aktualisiert?');
+  }
   D.k.texturen.splice(i, 1);
   await sichern();
 }

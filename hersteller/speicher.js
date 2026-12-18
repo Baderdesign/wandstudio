@@ -37,6 +37,7 @@ async function inhalte(daten) {
 
 export const ablegen = (pfad, inhalt) => inhalte({ aktion: 'speichern', pfad, inhalt });
 export const links = async pfade => (await inhalte({ aktion: 'links', pfade })).links;
+export const loeschen = pfade => inhalte({ aktion: 'loeschen', pfade });
 
 /* katalog.json eines Herstellers (fehlt er noch: leer) */
 export async function katalogLaden(id) {

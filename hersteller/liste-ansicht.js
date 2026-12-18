@@ -11,7 +11,8 @@ css.textContent =
   '.hfest{background:var(--accs);color:var(--mut)}.hf2{display:grid;grid-template-columns:1fr 1fr;gap:12px}' +
   '.hf2 label{display:flex;flex-direction:column;gap:5px;font:600 13px system-ui}.hf2 input{background:var(--bg);border:1px solid var(--line);' +
   'border-radius:8px;padding:9px 10px;font:14px system-ui;color:var(--fg)}.hwarn{color:#b06d00;font-weight:600}' +
-  '@media(max-width:620px){.hf2{grid-template-columns:1fr}.hrow{flex-wrap:wrap}}';
+  '@media(max-width:620px){.hf2{grid-template-columns:1fr}.hrow{flex-wrap:wrap;row-gap:8px}' +
+  '.hrow .grow{flex:1 1 calc(100% - 58px)}.hrow .hpill{margin-left:58px}}'; // Handy: Status und Knopf auf eigener Zeile
 document.head.append(css);
 
 const pill = (k, t) => '<span class="hpill ' + k + '">' + t + '</span>';
