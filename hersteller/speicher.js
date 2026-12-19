@@ -43,12 +43,17 @@ export const loeschen = pfade => inhalte({ aktion: 'loeschen', pfade });
 export const allesLoeschen = id => inhalte({ aktion: 'alles_loeschen', id });
 export const herLoeschen = async id => pruefe(await A().rpc('ws_hersteller_loeschen', { p_token: token(), p_id: id }));
 
-/* katalog.json eines Herstellers (fehlt er noch: leer) */
+/* katalog.json eines Herstellers. Leer nur, wenn es die Datei noch nicht gibt (kein Link, oder der Speicher sagt
+   400/404). Jeder andere Fehler bricht ab: sonst würde das nächste Speichern die Liste überschreiben (seit 285). */
 export async function katalogLaden(id) {
   const [l] = await links(['hersteller/' + id + '/katalog.json']);
   if (!l || !l.url) return { texturen: [], farbtoene: [] };
   const r = await fetch(l.url, { cache: 'no-store' });
-  return r.ok ? r.json() : { texturen: [], farbtoene: [] };
+  if (r.status === 400 || r.status === 404) return { texturen: [], farbtoene: [] };
+  if (!r.ok) throw new Error('Liste nicht geladen (Speicher ' + r.status + '). Bitte nochmals öffnen.');
+  const k = await r.json();
+  if (!k || typeof k !== 'object') throw new Error('Liste nicht lesbar. Bitte nochmals öffnen.');
+  return k;
 }
 
 export const katalogAblegen = k => ablegen('hersteller/' + k.id + '/katalog.json', JSON.stringify(k));
